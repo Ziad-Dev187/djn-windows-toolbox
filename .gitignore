@@ -1,0 +1,11 @@
+# Build output
+bin/
+obj/
+publish/
+target/
+*.zip
+*.user
+.vs/
+
+# Local caches / tooling
+.cache/

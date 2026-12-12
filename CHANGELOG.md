@@ -1,0 +1,41 @@
+# Changelog
+
+## 1.3.1 — 2026-12-12
+
+- Fixed self-update failing with "Dll was not found" on stripped
+  Windows installs: update extraction (and ZIP backup/extract) now use
+  the bundled managed archive engine instead of the native compression
+  library.
+
+## 1.3.0 — 2026-12-12
+
+- Prominent gold **update button** in the header, with a badge when a
+  new version is available.
+- Window now fits the screen work area on open — no more opening
+  outside the edges on smaller laptop screens.
+
+## 1.2.0 — 2026-12-12
+
+- Dashboard battery gauge for laptops: live charge level, charging
+  state, and real battery health (full-charge vs designed capacity).
+  On desktops with no battery the section is completely hidden.
+
+## 1.1.0 — 2026-12-12
+
+- **Progress bar for every operation**: a gold progress bar with the
+  running tool's name appears for any action, determinate with a
+  percentage and step name for multi-step work (installing several
+  apps, removing bloatware), and a completion time when done.
+
+## 1.0.0 — 2026-12-12 (first official release)
+
+- Version numbering reset: this is **v1.0.0**, the first official
+  release of Djn (163 tools, 357-app categorized library, self-update,
+  search, favorites, startup manager, fix-it center, debloat, modern UI).
+- The app library is now **categorized** inside the installer dialog:
+  browsers, games & emulators, development, media & design, security,
+  communication, office, cloud, AI, downloads, finance, 3D & science,
+  and tools — with search and selection preserved across categories.
+- Fixed the sidebar clipping the last section (Utilities) after
+  Favorites was added: navigation now scrolls and buttons are compact,
+  so every section is reachable at any window size.

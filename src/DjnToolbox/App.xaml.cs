@@ -1,0 +1,46 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace DjnToolbox;
+
+public partial class App : Application
+{
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            ReportCrash(args.ExceptionObject as Exception);
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        ReportCrash(e.Exception);
+        e.Handled = true;
+    }
+
+    /// <summary>Never die silently: log the crash and tell the user where.</summary>
+    private static void ReportCrash(Exception? exception)
+    {
+        if (exception == null) return;
+        string logPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+            "Djn-crash.log");
+        try
+        {
+            File.AppendAllText(logPath,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {exception}\n\n");
+        }
+        catch { /* desktop not writable; still show the message */ }
+        try
+        {
+            MessageBox.Show(
+                "حصل خطأ غير متوقع / Unexpected error:\n\n" + exception.Message +
+                "\n\nتفاصيل الخطأ اتحفظت في / Details saved to:\n" + logPath,
+                "Djn",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        catch { /* shutting down */ }
+    }
+}
