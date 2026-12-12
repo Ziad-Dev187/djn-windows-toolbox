@@ -10,7 +10,7 @@
     <AssemblyName>Djn</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RootNamespace>DjnToolbox</RootNamespace>
-    <Version>1.3.1</Version>
+    <Version>1.4.0</Version>
     <Company>Ziad Elbadrashany</Company>
     <Product>Djn</Product>
     <Description>All-in-one bilingual (Arabic/English) Windows toolbox: cleanup, performance, files, network, security and system tools.</Description>

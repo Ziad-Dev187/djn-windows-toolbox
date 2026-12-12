@@ -13,7 +13,7 @@ public partial class MainWindow
     private Dictionary<string, List<ToolItem>> BuildCatalog() => new()
     {
         ["dashboard"] = DashboardTools(),
-        ["smart"] = SmartTools().Concat(SmartV21Tools()).Concat(SmartV25Tools()).ToList(),
+        ["smart"] = SmartTools().Concat(SmartV21Tools()).Concat(SmartV25Tools()).Concat(SmartV14Tools()).ToList(),
         ["cleanup"] = CleanupToolsList().Concat(CleanupV25Tools()).ToList(),
         ["performance"] = PerformanceTools().Concat(MorePerformanceTools()).Concat(PerformanceV25Tools()).ToList(),
         ["files"] = FileToolsList().Concat(FilesV21Tools()).ToList(),
@@ -21,7 +21,7 @@ public partial class MainWindow
         ["security"] = SecurityTools().Concat(MoreSecurityTools()).Concat(SecurityV21Tools()).ToList(),
         ["system"] = SystemTools().Concat(MoreSystemTools()).Concat(SystemV21Tools()).ToList(),
         ["software"] = SoftwareTools(),
-        ["utilities"] = UtilityTools().Concat(MoreUtilityTools()).Concat(UtilitiesV21Tools()).ToList()
+        ["utilities"] = UtilityTools().Concat(MoreUtilityTools()).Concat(UtilitiesV21Tools()).Concat(UtilitiesV14Tools()).ToList()
     };
 
     private static ToolItem Tool(string ar, string en, string descAr, string descEn,
@@ -113,7 +113,7 @@ public partial class MainWindow
                 var (_, ramTotal, _) = SystemInfo.RamUsage();
                 var lines = new List<string>
                 {
-                    $"Djn v1.3.1 — {DateTime.Now}",
+                    $"Djn v1.4.0 — {DateTime.Now}",
                     $"Windows: {SystemInfo.WindowsVersion()}",
                     $"CPU: {SystemInfo.CpuName()}",
                     $"RAM: {SystemInfo.FormatBytes(ramTotal)}",

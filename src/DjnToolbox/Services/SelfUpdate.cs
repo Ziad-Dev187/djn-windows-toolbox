@@ -12,7 +12,7 @@ namespace DjnToolbox.Services;
 /// </summary>
 public static class SelfUpdate
 {
-    public const string CurrentVersion = "1.3.1";
+    public const string CurrentVersion = "1.4.0";
     private const string LatestReleaseApi =
         "https://api.github.com/repos/Ziad-Dev187/djn-windows-toolbox/releases/latest";
 

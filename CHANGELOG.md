@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 — 2026-12-12
+
+- Dashboard: live network speed (down/up) and CPU temperature when the
+  sensor is available.
+- 🎯 Focus mode: mute notifications and hide desktop icons, toggle back.
+- 🩺 Full health report with score and prioritized recommendations.
+- ⏰ Quick alarms and 📝 quick notes in Utilities.
+- Keyboard shortcuts: Ctrl+F search, Ctrl+1..9 switch sections.
+
 ## 1.3.1 — 2026-12-12
 
 - Fixed self-update failing with "Dll was not found" on stripped

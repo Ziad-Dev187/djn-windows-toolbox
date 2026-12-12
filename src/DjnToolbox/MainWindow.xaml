@@ -81,6 +81,8 @@
                         <TextBlock x:Name="DiskLabel" Foreground="White" FontWeight="Bold"/>
                         <ProgressBar x:Name="DiskBar" Margin="0,4,0,2"/>
                         <TextBlock x:Name="DiskValue" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
+                        <TextBlock x:Name="NetLabel" Foreground="White" FontWeight="Bold" Margin="0,8,0,0"/>
+                        <TextBlock x:Name="NetValue" Foreground="{StaticResource MutedBrush}" FontSize="12"/>
                         <StackPanel x:Name="BatteryPanel" Visibility="Collapsed" Margin="0,8,0,0">
                             <TextBlock x:Name="BatteryLabel" Foreground="White" FontWeight="Bold"/>
                             <ProgressBar x:Name="BatteryBar" Margin="0,4,0,2"/>

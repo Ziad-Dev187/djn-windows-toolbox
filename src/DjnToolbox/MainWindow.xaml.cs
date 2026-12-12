@@ -1,7 +1,9 @@
 using System.IO;
+using System.Net.NetworkInformation;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DjnToolbox.Services;
@@ -30,6 +32,11 @@ public partial class MainWindow : Window
     private readonly HashSet<string> _favorites = new();
     private readonly Dictionary<string, Button> _navButtons = new();
     private readonly DispatcherTimer _dashboardTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private long _lastBytesReceived;
+    private long _lastBytesSent;
+    private DateTime _lastNetSample = DateTime.MinValue;
+    private double? _cpuTempC;
+    private DateTime _cpuTempAt = DateTime.MinValue;
 
     public MainWindow()
     {
@@ -38,6 +45,25 @@ public partial class MainWindow : Window
         Width = Math.Min(Width, SystemParameters.WorkArea.Width * 0.97);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height * 0.97);
         LoadSettings();
+        PreviewKeyDown += (_, e) =>
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+            if (e.Key == Key.F)
+            {
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+                e.Handled = true;
+            }
+            else if (e.Key >= Key.D1 && e.Key <= Key.D9)
+            {
+                int index = e.Key - Key.D1;
+                if (index < Sections.Length)
+                {
+                    ShowSection(Sections[index].Key);
+                    e.Handled = true;
+                }
+            }
+        };
         ApplyLanguage();
         BuildNav();
         ShowSection(_currentSection);
@@ -385,6 +411,26 @@ public partial class MainWindow : Window
     }
 
     // ---------- Dashboard ----------
+    private double? CpuTemperature()
+    {
+        if (DateTime.Now - _cpuTempAt < TimeSpan.FromSeconds(30))
+            return _cpuTempC;
+        _cpuTempAt = DateTime.Now;
+        try
+        {
+            using var searcher = new System.Management.ManagementObjectSearcher(
+                @"root\wmi",
+                "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+            var zone = searcher.Get().Cast<System.Management.ManagementObject>()
+                .FirstOrDefault();
+            _cpuTempC = zone == null ? null
+                : Convert.ToDouble(zone["CurrentTemperature"]) / 10.0 - 273.15;
+            if (_cpuTempC is < 0 or > 130) _cpuTempC = null;
+        }
+        catch { _cpuTempC = null; }
+        return _cpuTempC;
+    }
+
     private void UpdateDashboard()
     {
       try
@@ -407,6 +453,38 @@ public partial class MainWindow : Window
             $"Drive {sys.Name} used {usedPct}% | Free: {SystemInfo.FormatBytes(sys.AvailableFreeSpace)} of {SystemInfo.FormatBytes(sys.TotalSize)}");
 
         HealthLabel.Text = L.HealthScore(SystemInfo.HealthScore());
+
+        // Live network speed + CPU temperature (when the sensor exists).
+        try
+        {
+            long received = 0, sent = 0;
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces()
+                         .Where(n => n.OperationalStatus == OperationalStatus.Up
+                                     && n.NetworkInterfaceType != NetworkInterfaceType.Loopback))
+            {
+                var stats = nic.GetIPStatistics();
+                received += stats.BytesReceived;
+                sent += stats.BytesSent;
+            }
+            var now = DateTime.Now;
+            double seconds = (now - _lastNetSample).TotalSeconds;
+            NetLabel.Text = L.T("الشبكة والحرارة", "Network & temperature");
+            if (_lastNetSample != DateTime.MinValue && seconds > 0.5)
+            {
+                double down = Math.Max(0, received - _lastBytesReceived) / seconds;
+                double up = Math.Max(0, sent - _lastBytesSent) / seconds;
+                string temp = CpuTemperature() is double c
+                    ? L.T($" | حرارة المعالج: {c:N0}°م", $" | CPU temp: {c:N0}°C")
+                    : "";
+                NetValue.Text = L.T(
+                    $"⬇️ تنزيل: {SystemInfo.FormatBytes((long)down)}/ث | ⬆️ رفع: {SystemInfo.FormatBytes((long)up)}/ث{temp}",
+                    $"⬇️ Down: {SystemInfo.FormatBytes((long)down)}/s | ⬆️ Up: {SystemInfo.FormatBytes((long)up)}/s{temp}");
+            }
+            _lastBytesReceived = received;
+            _lastBytesSent = sent;
+            _lastNetSample = now;
+        }
+        catch { /* network stats are best-effort */ }
 
         var battery = InternalTools.BatterySnapshot();
         if (battery == null)
