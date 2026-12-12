@@ -30,3 +30,9 @@ reverse engineered. The goal here is to raise the cost far beyond the value:
   stays offline.
 - Self-integrity check: verify the native core's hash against a signed
   manifest at startup.
+
+## Release policy
+
+Releases accumulate sequentially: every new version is published as its
+own tag/release and previous releases are kept, never deleted or
+rewritten. Commit messages stay a fixed short description.
