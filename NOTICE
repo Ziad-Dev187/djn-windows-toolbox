@@ -1,0 +1,9 @@
+Djn Toolbox
+Copyright (c) Ziad Elbadrashini
+
+Third-party components used by Djn Toolbox, each under its own license:
+- PDFsharp, QRCoder, SharpCompress, System.Drawing.Common,
+  System.Management (.NET libraries, MIT / Apache-2.0 as applicable)
+- Rust standard library and crates used by the native core
+- Programs installed through the app library are separate works
+  under their own licenses and are not part of this software.

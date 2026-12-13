@@ -1,0 +1,18 @@
+[package]
+name = "djn-core"
+version = "2.0.0"
+edition = "2021"
+description = "Native core for Djn Windows Toolbox: secure deletion, SHA-256 file hashing, integrity checks."
+license = "MIT"
+
+[lib]
+name = "djn_core"
+crate-type = ["cdylib", "rlib"]
+
+# Hardening / size: full LTO, stripped symbols, abort on panic.
+[profile.release]
+lto = true
+strip = true
+opt-level = 3
+codegen-units = 1
+panic = "abort"

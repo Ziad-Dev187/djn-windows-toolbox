@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>Djn</AssemblyName>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <RootNamespace>DjnToolbox</RootNamespace>
+    <Version>1.4.0</Version>
+    <Company>Ziad Elbadrashini</Company>
+    <Product>Djn</Product>
+    <Description>All-in-one bilingual (Arabic/English) Windows toolbox: cleanup, performance, files, network, security and system tools.</Description>
+    <!-- Hardening: deterministic build, no debug symbols in Release -->
+    <Deterministic>true</Deterministic>
+    <DebugType Condition="'$(Configuration)'=='Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)'=='Release'">false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
+    <!-- Bundled into the single-file EXE: PDF merge, QR codes,
+         multi-format archives (RAR/7z/TAR) and screen capture. -->
+    <PackageReference Include="PDFsharp" Version="6.1.1" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
+  </ItemGroup>
+
+  <!-- Embed the icon as a WPF resource too (Window.Icon loads it at runtime;
+       ApplicationIcon alone only sets the Win32 icon and the window would
+       crash on startup looking for the missing resource). -->
+  <ItemGroup>
+    <None Remove="app.ico" />
+    <Resource Include="app.ico" />
+  </ItemGroup>
+
+  <!-- Rust native core (built by CI / build script before publish) -->
+  <ItemGroup>
+    <None Include="..\djn-core\target\release\djn_core.dll"
+          Condition="Exists('..\djn-core\target\release\djn_core.dll')"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="Origin" Value="78c2ec0c8cb7ae9030e4035b7fa522ab" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,56 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Test Rust core
+        run: cargo test --manifest-path src/djn-core/Cargo.toml
+
+      - name: Build Rust core (release, stripped, LTO)
+        run: cargo build --release --manifest-path src/djn-core/Cargo.toml
+
+      - name: Publish single-file EXE
+        run: >
+          dotnet publish src/DjnToolbox/DjnToolbox.csproj -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true -o publish/win-x64
+
+      - name: Package
+        shell: pwsh
+        run: |
+          Copy-Item src/djn-core/target/release/djn_core.dll publish/win-x64/
+          Compress-Archive -Path publish/win-x64/* -DestinationPath Djn-win-x64.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Djn-win-x64
+          path: Djn-win-x64.zip
+
+      - name: Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Djn-win-x64.zip
+          generate_release_notes: true
