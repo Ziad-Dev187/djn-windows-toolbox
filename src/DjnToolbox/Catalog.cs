@@ -13,15 +13,15 @@ public partial class MainWindow
     private Dictionary<string, List<ToolItem>> BuildCatalog() => new()
     {
         ["dashboard"] = DashboardTools(),
-        ["smart"] = SmartTools().Concat(SmartV21Tools()).Concat(SmartV25Tools()).Concat(SmartV14Tools()).ToList(),
-        ["cleanup"] = CleanupToolsList().Concat(CleanupV25Tools()).Concat(BoostCleanupTools()).Concat(DeepCleanupTools()).ToList(),
-        ["performance"] = PerformanceTools().Concat(MorePerformanceTools()).Concat(PerformanceV25Tools()).Concat(GamingTools()).Concat(PerformancePlusTools()).ToList(),
-        ["files"] = FileToolsList().Concat(FilesV21Tools()).Concat(BoostFileTools()).Concat(DeepFileTools()).ToList(),
-        ["network"] = NetworkToolsList().Concat(MoreNetworkTools()).Concat(NetworkV21Tools()).Concat(BoostNetworkTools()).Concat(DeepNetworkTools()).ToList(),
-        ["security"] = SecurityTools().Concat(MoreSecurityTools()).Concat(SecurityV21Tools()).Concat(BoostSecurityTools()).Concat(DeepSecurityTools()).ToList(),
-        ["system"] = SystemTools().Concat(MoreSystemTools()).Concat(SystemV21Tools()).Concat(TweaksTools()).Concat(BoostSystemTools()).Concat(DeepSystemTools()).ToList(),
+        ["smart"] = SmartTools().Concat(SmartExtraTools()).Concat(SmartMaintenanceTools()).Concat(FocusAndHealthTools()).ToList(),
+        ["cleanup"] = CleanupToolsList().Concat(CleanupMaintenanceTools()).Concat(BoostCleanupTools()).Concat(DeepCleanupTools()).ToList(),
+        ["performance"] = PerformanceTools().Concat(MorePerformanceTools()).Concat(PerformanceMaintenanceTools()).Concat(GamingTools()).Concat(PerformancePlusTools()).ToList(),
+        ["files"] = FileToolsList().Concat(FilesExtraTools()).Concat(BoostFileTools()).Concat(DeepFileTools()).ToList(),
+        ["network"] = NetworkToolsList().Concat(MoreNetworkTools()).Concat(NetworkExtraTools()).Concat(BoostNetworkTools()).Concat(DeepNetworkTools()).ToList(),
+        ["security"] = SecurityTools().Concat(MoreSecurityTools()).Concat(SecurityExtraTools()).Concat(BoostSecurityTools()).Concat(DeepSecurityTools()).ToList(),
+        ["system"] = SystemTools().Concat(MoreSystemTools()).Concat(SystemExtraTools()).Concat(TweaksTools()).Concat(BoostSystemTools()).Concat(DeepSystemTools()).ToList(),
         ["software"] = SoftwareTools(),
-        ["utilities"] = UtilityTools().Concat(MoreUtilityTools()).Concat(UtilitiesV21Tools()).Concat(UtilitiesV14Tools()).Concat(BoostUtilityTools()).Concat(DeepUtilityTools()).ToList()
+        ["utilities"] = UtilityTools().Concat(MoreUtilityTools()).Concat(UtilitiesExtraTools()).Concat(UtilitiesFocusTools()).Concat(BoostUtilityTools()).Concat(DeepUtilityTools()).ToList()
     };
 
     private static ToolItem Tool(string ar, string en, string descAr, string descEn,

@@ -6,13 +6,11 @@ using Microsoft.Win32;
 namespace DjnToolbox;
 
 /// <summary>
-/// v2.5: self-update, real startup manager, fix-it center, and debloat
 /// with restore. (Global tool search and favorites live in MainWindow.)
 /// </summary>
 public partial class MainWindow
 {
-    // ---------------- Smart v2.5: self-update + fix-it center ----------------
-    private List<ToolItem> SmartV25Tools() => new()
+        private List<ToolItem> SmartMaintenanceTools() => new()
     {
         Tool("⬆️ تحديث دجن نفسه", "⬆️ Update Djn itself",
             "فحص وتنزيل أحدث إصدار من GitHub تلقائياً",
@@ -128,8 +126,7 @@ public partial class MainWindow
             })
     };
 
-    // ---------------- Performance v2.5: real startup manager ----------------
-    private sealed record StartupEntry(string Name, string Command, RegistryHive Hive, string KeyPath);
+        private sealed record StartupEntry(string Name, string Command, RegistryHive Hive, string KeyPath);
 
     private static List<StartupEntry> StartupEntries(bool disabled)
     {
@@ -166,7 +163,7 @@ public partial class MainWindow
         return result;
     }
 
-    private List<ToolItem> PerformanceV25Tools() => new()
+    private List<ToolItem> PerformanceMaintenanceTools() => new()
     {
         Tool("🚀 تعطيل برامج بدء التشغيل", "🚀 Disable startup apps",
             "اختار اللي يتعطل من إقلاع الويندوز — قابل للاسترجاع",
@@ -254,8 +251,7 @@ public partial class MainWindow
             })
     };
 
-    // ---------------- Cleanup v2.5: debloat with restore ----------------
-    private static readonly (string Name, string Package)[] BloatApps =
+        private static readonly (string Name, string Package)[] BloatApps =
     {
         ("Candy Crush Saga", "king.com.CandyCrushSaga"),
         ("Candy Crush Friends", "king.com.CandyCrushFriends"),
@@ -308,7 +304,7 @@ public partial class MainWindow
         return BloatApps.Where(b => installed.Contains(b.Package)).ToList();
     }
 
-    private List<ToolItem> CleanupV25Tools() => new()
+    private List<ToolItem> CleanupMaintenanceTools() => new()
     {
         Tool("🧽 إزالة برامج ويندوز الزائدة", "🧽 Remove Windows bloatware",
             "برامج مثبتة مسبقاً ملهاش لازمة — مع نقطة استعادة واسترجاع",

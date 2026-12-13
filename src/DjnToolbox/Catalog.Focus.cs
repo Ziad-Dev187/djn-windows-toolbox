@@ -7,11 +7,10 @@ using Microsoft.Win32;
 
 namespace DjnToolbox;
 
-/// <summary>v1.4: focus mode, health report with recommendations,
 /// quick alarms and notes.</summary>
 public partial class MainWindow
 {
-    private List<ToolItem> SmartV14Tools() => new()
+    private List<ToolItem> FocusAndHealthTools() => new()
     {
         Tool("🎯 وضع التركيز", "🎯 Focus mode",
             "كتم الإشعارات وإخفاء أيقونات سطح المكتب بضغطة، واسترجاع بضغطة",
@@ -132,7 +131,7 @@ public partial class MainWindow
             }),
     };
 
-    private List<ToolItem> UtilitiesV14Tools() => new()
+    private List<ToolItem> UtilitiesFocusTools() => new()
     {
         Tool("⏰ منبه سريع", "⏰ Quick alarm",
             "تنبيه بعد عدد دقائق تختاره",

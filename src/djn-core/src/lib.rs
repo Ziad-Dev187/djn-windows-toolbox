@@ -12,10 +12,10 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Core version as major*100 + minor*10 + patch (2.0.0 -> 200).
+/// Core version as major*100 + minor*10 + patch (1.4.0 -> 140).
 #[no_mangle]
 pub extern "C" fn djn_core_version() -> i32 {
-    200
+    140
 }
 
 unsafe fn path_from_utf16(ptr: *const u16) -> Option<PathBuf> {

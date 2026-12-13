@@ -12,14 +12,12 @@ using SharpCompress.Common;
 namespace DjnToolbox;
 
 /// <summary>
-/// v2.1 additions: genuinely useful, self-reliant tools. PDF merging, QR
 /// generation, multi-format archive extraction and screen capture are
 /// bundled inside the EXE — no external programs needed.
 /// </summary>
 public partial class MainWindow
 {
-    // ---------------- Smart v2.1 ----------------
-    private List<ToolItem> SmartV21Tools() => new()
+        private List<ToolItem> SmartExtraTools() => new()
     {
         Tool("🩺 معالج إصلاح الإنترنت", "🩺 Internet repair wizard",
             "تشخيص خطوة بخطوة: بوابة وDNS وإنترنت مع إصلاح تلقائي",
@@ -103,8 +101,7 @@ public partial class MainWindow
             }))
     };
 
-    // ---------------- Files v2.1 ----------------
-    private List<ToolItem> FilesV21Tools() => new()
+        private List<ToolItem> FilesExtraTools() => new()
     {
         Tool("📄 دمج ملفات PDF", "📄 Merge PDF files",
             "ادمج كذا PDF في ملف واحد — داخلياً بالكامل",
@@ -186,8 +183,7 @@ public partial class MainWindow
             })
     };
 
-    // ---------------- Network v2.1 ----------------
-    private List<ToolItem> NetworkV21Tools() => new()
+        private List<ToolItem> NetworkExtraTools() => new()
     {
         Tool("🕸️ فحص وإصلاح البروكسي", "🕸️ Proxy check & fix",
             "بروكسي خبيث بيخطف اتصالك؟", "Is a malicious proxy hijacking your connection?",
@@ -206,8 +202,7 @@ public partial class MainWindow
             })
     };
 
-    // ---------------- Security v2.1 ----------------
-    private List<ToolItem> SecurityV21Tools() => new()
+        private List<ToolItem> SecurityExtraTools() => new()
     {
         Tool("🦠 برامج الحماية المسجلة", "🦠 Registered antivirus",
             "مين بيحمي جهازك فعلاً", "What actually protects this PC",
@@ -225,8 +220,7 @@ public partial class MainWindow
             () => { ProcessRunner.Launch("ms-settings:windowsdefender"); return Task.FromResult<string?>(null); })
     };
 
-    // ---------------- System v2.1 ----------------
-    private List<ToolItem> SystemV21Tools() => new()
+        private List<ToolItem> SystemExtraTools() => new()
     {
         Tool("🔋 صحة البطارية الحقيقية", "🔋 Real battery health",
             "السعة الحالية مقارنة بالتصميمية — داخلياً",
@@ -280,13 +274,12 @@ public partial class MainWindow
             }))
     };
 
-    // ---------------- Utilities v2.1 ----------------
-    [DllImport("user32.dll")]
+        [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
     private const int SmCxScreen = 0;
     private const int SmCyScreen = 1;
 
-    private List<ToolItem> UtilitiesV21Tools() => new()
+    private List<ToolItem> UtilitiesExtraTools() => new()
     {
         Tool("📷 لقطة شاشة كاملة داخلية", "📷 Full screenshot (internal)",
             "حفظ الشاشة كلها PNG على سطح المكتب", "Save the whole screen as PNG to Desktop",
