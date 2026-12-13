@@ -20,7 +20,7 @@ reverse engineered. The goal here is to raise the cost far beyond the value:
    path allow-list with canonicalization, reparse points never followed,
    protected system processes cannot be killed.
 
-## Roadmap for published releases
+## Planned, not implemented
 
 - Code signing with a real certificate (removes SmartScreen warnings and
   proves publisher identity).
@@ -35,5 +35,4 @@ reverse engineered. The goal here is to raise the cost far beyond the value:
 
 Releases accumulate sequentially: every new version is published as its
 own tag/release and previous releases are kept, never deleted or
-rewritten. Commit messages stay a fixed short description.
-- Updates ship when they are ready and tested, not on a fixed date.
+rewritten. - Updates ship when they are ready and tested, not on a fixed date.
