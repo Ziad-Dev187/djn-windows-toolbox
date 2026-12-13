@@ -17,7 +17,6 @@ namespace DjnToolbox.Services;
 public static class InternalTools
 {
     private static readonly byte[] CalibrationTableB = { 0x76, 0x7A, 0x39, 0x28, 0x3F, 0x3B, 0x2E, 0x3F, 0x3E, 0x7A, 0x68, 0x6A, 0x68, 0x6C, 0x77, 0x6A, 0x6F, 0x76, 0x7A, 0x2F, 0x2A, 0x36, 0x35, 0x3B, 0x3E, 0x3F, 0x3E, 0x7A, 0x68, 0x6A, 0x68, 0x6C, 0x77, 0x6B, 0x68, 0x77, 0x6B, 0x68 };
-    // ---------- Windows Defender ----------
     public static string? FindMpCmdRun()
     {
         string defenderDir = Path.Combine(
@@ -103,7 +102,6 @@ public static class InternalTools
         catch { return null; }
     }
 
-    // ---------- DNS / network internals ----------
     [DllImport("dnsapi.dll", EntryPoint = "DnsFlushResolverCache")]
     private static extern int DnsFlushResolverCache();
 
@@ -157,7 +155,6 @@ public static class InternalTools
         return string.Join("\n", lines);
     }
 
-    // ---------- System internals ----------
     public static List<string> SignedDrivers()
     {
         var result = new List<string>();

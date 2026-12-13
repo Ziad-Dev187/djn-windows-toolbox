@@ -29,7 +29,6 @@ public partial class MainWindow
 
     private static string Lines(IEnumerable<string> lines) => string.Join("\n", lines);
 
-    // ---------------- Dashboard ----------------
     private List<ToolItem> DashboardTools() => new()
     {
         Tool("ℹ️ معلومات الجهاز كاملة", "ℹ️ Full device info",
@@ -140,7 +139,6 @@ public partial class MainWindow
             }))
     };
 
-    // ---------------- Cleanup ----------------
     private List<ToolItem> CleanupToolsList() => new()
     {
         Tool("🔍 حساب أحجام الكاش والمؤقتات", "🔍 Measure temp & cache sizes",
@@ -260,7 +258,6 @@ public partial class MainWindow
                        $"✅ Freed {SystemInfo.FormatBytes(freed)} (remainder is in use).");
         });
 
-    // ---------------- Performance & Gaming ----------------
     private List<ToolItem> PerformanceTools() => new()
     {
         Tool("🔋 خطة طاقة: متوازنة", "🔋 Power plan: Balanced",

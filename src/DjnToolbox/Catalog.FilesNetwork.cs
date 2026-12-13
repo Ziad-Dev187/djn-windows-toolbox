@@ -8,7 +8,6 @@ namespace DjnToolbox;
 
 public partial class MainWindow
 {
-    // ---------------- Files & Backup ----------------
     private List<ToolItem> FileToolsList() => new()
     {
         Tool("🗂️ تنظيم مجلد حسب النوع", "🗂️ Organize folder by type",
@@ -214,7 +213,6 @@ public partial class MainWindow
             })
     };
 
-    // ---------------- Network ----------------
     private List<ToolItem> NetworkToolsList() => new()
     {
         Tool("🌐 معلومات الشبكة وIP", "🌐 Network & IP info",

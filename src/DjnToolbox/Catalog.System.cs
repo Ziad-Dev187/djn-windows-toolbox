@@ -9,7 +9,6 @@ namespace DjnToolbox;
 
 public partial class MainWindow
 {
-    // ---------------- Security & Privacy ----------------
     private List<ToolItem> SecurityTools() => new()
     {
         Tool("🛡️ حالة Windows Defender", "🛡️ Windows Defender status",
@@ -129,7 +128,6 @@ public partial class MainWindow
             () => { ProcessRunner.Launch("UserAccountControlSettings.exe"); return Task.FromResult<string?>(null); })
     };
 
-    // ---------------- System & Drivers ----------------
     private List<ToolItem> SystemTools() => new()
     {
         Tool("⚠️ أجهزة فيها مشاكل تعريف", "⚠️ Devices with driver problems",
@@ -266,7 +264,6 @@ public partial class MainWindow
             })
     };
 
-    // ---------------- Software ----------------
     private List<ToolItem> SoftwareTools() => new()
     {
         Tool("📦 البرامج المثبتة", "📦 Installed programs",
@@ -1410,7 +1407,6 @@ public partial class MainWindow
             () => { ProcessRunner.Launch("ms-settings:appsfeatures"); return Task.FromResult<string?>(null); })
     };
 
-    // ---------------- Utilities ----------------
     [DllImport("kernel32.dll")]
     private static extern uint SetThreadExecutionState(uint flags);
     private const uint EsContinuous = 0x80000000;

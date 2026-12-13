@@ -95,7 +95,6 @@ public partial class MainWindow : Window
         });
     }
 
-    // ---------- Settings (language only, stored per-user) ----------
     private static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "DjnToolbox", "settings.json");
@@ -131,7 +130,6 @@ public partial class MainWindow : Window
         catch { /* non-fatal */ }
     }
 
-    // ---------- Language / layout ----------
     private void ApplyLanguage()
     {
         FlowDirection = L.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
@@ -367,7 +365,6 @@ public partial class MainWindow : Window
         return grid;
     }
 
-    // ---------- Operation progress ----------
     private DateTime _operationStarted;
 
     private void BeginOperation(string title)
@@ -410,7 +407,6 @@ public partial class MainWindow : Window
         timer.Start();
     }
 
-    // ---------- Dashboard ----------
     private double? CpuTemperature()
     {
         if (DateTime.Now - _cpuTempAt < TimeSpan.FromSeconds(30))
@@ -514,7 +510,6 @@ public partial class MainWindow : Window
       catch { /* dashboard metrics must never crash the app */ }
     }
 
-    // ---------- Output helpers ----------
     public void Log(string text)
     {
         if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(() => Log(text)); return; }
@@ -536,7 +531,6 @@ public partial class MainWindow : Window
 
     private void ClearOutput_Click(object sender, RoutedEventArgs e) => OutputBox.Clear();
 
-    // ---------- Interaction helpers (used by the catalog) ----------
     public bool Confirm(string arabic, string english) =>
         MessageBox.Show(L.T(arabic, english), L.ConfirmTitle,
             MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;

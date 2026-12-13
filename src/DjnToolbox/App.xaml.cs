@@ -20,7 +20,7 @@ public partial class App : Application
         e.Handled = true;
     }
 
-    /// <summary>Never die silently: log the crash and tell the user where.</summary>
+    /// <summary>Do not crash on startup: log the crash and tell the user where.</summary>
     private static void ReportCrash(Exception? exception)
     {
         if (exception == null) return;

@@ -13,7 +13,6 @@ namespace DjnToolbox;
 /// <summary>Smart maintenance suite plus extended tools for every section.</summary>
 public partial class MainWindow
 {
-    // ---------------- Smart Maintenance ----------------
     private List<ToolItem> SmartTools() => new()
     {
         Tool("👑 صيانة شاملة بضغطة واحدة", "👑 One-click full maintenance",
@@ -316,7 +315,6 @@ public partial class MainWindow
         return result;
     }
 
-    // ---------------- More performance ----------------
     private List<ToolItem> MorePerformanceTools() => new()
     {
         ToggleTool("🌙 الوضع الليلي/النهاري", "🌙 Dark / light mode",
@@ -392,7 +390,6 @@ public partial class MainWindow
             return Task.FromResult<string?>(L.T("✅ اتطبق.", "✅ Applied."));
         });
 
-    // ---------------- More network ----------------
     private List<ToolItem> MoreNetworkTools() => new()
     {
         Tool("🏆 مقارنة سرعة خوادم DNS", "🏆 DNS server benchmark",
@@ -458,7 +455,6 @@ public partial class MainWindow
             })
     };
 
-    // ---------------- More security ----------------
     private List<ToolItem> MoreSecurityTools() => new()
     {
         Tool("🧩 إضافات المتصفحات", "🧩 Browser extensions",
@@ -525,7 +521,6 @@ public partial class MainWindow
             })
     };
 
-    // ---------------- More system ----------------
     private List<ToolItem> MoreSystemTools() => new()
     {
         Tool("🪟 ميزات الويندوز المفعّلة", "🪟 Enabled Windows features",
@@ -576,7 +571,6 @@ public partial class MainWindow
             }))
     };
 
-    // ---------------- More utilities ----------------
     private readonly Stopwatch _stopwatch = new();
 
     private List<ToolItem> MoreUtilityTools() => new()
