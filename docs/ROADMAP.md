@@ -20,7 +20,7 @@ tested on a real machine, not before.
 - More color themes, a device report you can export as PDF, and
   shortcuts you can change yourself.
 
-## Safety first
+## Careful stuff
 - A restore point before anything major, automatically.
 - Real SMART disk health with an early warning before a drive dies.
 - Driver backup before a format, restore after.
