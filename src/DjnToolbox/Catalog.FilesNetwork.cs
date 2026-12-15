@@ -226,18 +226,18 @@ public partial class MainWindow
                            $"✅ Saved: {dest} ({SystemInfo.FormatBytes(new FileInfo(dest).Length)})");
             }),
 
-        Tool("🧨 حذف آمن نهائي لملف", "🧨 Secure-delete a file",
-            "كتابة عشوائية فوقه قبل الحذف — مفيش استرجاع",
-            "Random overwrite before deletion — no recovery",
+        Tool("🧨 حذف آمن لملف", "🧨 Secure-delete a file",
+            "كتابة عشوائية فوقه مرة واحدة وبعدين حذفه",
+            "Overwrites the file once with random data, then deletes it",
             async () =>
             {
                 string? file = PickFile("اختار الملف للحذف الآمن", "Pick the file to secure-delete");
                 if (file == null) return null;
-                if (!Confirm($"حذف آمن نهائي؟\n{file}\n\nالملف مش هيترجع بأي برنامج استرجاع.",
-                             $"Secure-delete permanently?\n{file}\n\nIt cannot be recovered by any tool."))
+                if (!Confirm($"حذف آمن؟\n{file}\n\nهنكتب بيانات عشوائية فوق الملف مرة واحدة وبعدين نحذفه. على أقراص SSD، أو لو فيه نسخ ظل (Shadow Copies) أو نسخة سحابية (OneDrive وغيره)، ممكن تفضل نسخ بره سيطرتنا.",
+                             $"Secure-delete?\n{file}\n\nThe file is overwritten once with random data, then deleted. On SSDs, or with shadow copies or a cloud copy (OneDrive and similar), other copies may still exist outside our control."))
                     return L.Cancelled;
                 await Task.Run(() => FileTools.SecureDelete(file));
-                return L.T("✅ اتحذف بأمان نهائياً.", "✅ Securely deleted.");
+                return L.T("✅ اتكتب فوقه واتحذف.", "✅ Overwritten and deleted.");
             })
     };
 

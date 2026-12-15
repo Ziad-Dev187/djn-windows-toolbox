@@ -85,8 +85,10 @@ pub unsafe extern "C" fn djn_secure_delete(path: *const u16) -> i32 {
     let Some(path) = path_from_utf16(path) else {
         return -2;
     };
-    let metadata = match std::fs::metadata(&path) {
-        Ok(m) if m.is_file() => m,
+    // symlink_metadata does not follow links: refuse symlinks and
+    // junctions instead of wiping whatever they point at.
+    let metadata = match std::fs::symlink_metadata(&path) {
+        Ok(m) if m.is_file() && !m.file_type().is_symlink() => m,
         _ => return -3,
     };
     let length = metadata.len();

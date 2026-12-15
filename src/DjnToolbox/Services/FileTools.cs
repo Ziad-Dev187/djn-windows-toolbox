@@ -330,12 +330,20 @@ public static class FileTools
         return moves.Count;
     }
 
-    /// <summary>Overwrite with random data, flush, then delete. Rust core preferred.</summary>
+    /// <summary>Overwrite the file once with random data, flush, then
+    /// delete it. Rust core preferred. Links are refused, never
+    /// followed, so a shortcut or symlink cannot redirect the wipe to
+    /// its target. One overwrite cannot promise anything on SSDs
+    /// (wear leveling), shadow copies or cloud-synced folders.</summary>
     public static void SecureDelete(string path)
     {
-        if (NativeCore.SecureDelete(path)) return;
         var info = new FileInfo(path);
         if (!info.Exists) throw new FileNotFoundException(path);
+        if (info.LinkTarget != null
+            || (info.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException(
+                "Refusing to secure-delete a link; pick the real file instead.");
+        if (NativeCore.SecureDelete(path)) return;
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None))
         {
             byte[] buffer = new byte[64 * 1024];
