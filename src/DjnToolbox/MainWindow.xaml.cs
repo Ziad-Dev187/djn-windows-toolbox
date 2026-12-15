@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     };
 
     private string _currentSection = "dashboard";
+    private bool _checkUpdatesOnStartup = true;
     private readonly HashSet<string> _favorites = new();
     private readonly Dictionary<string, Button> _navButtons = new();
     private readonly DispatcherTimer _dashboardTimer = new() { Interval = TimeSpan.FromSeconds(3) };
@@ -75,7 +76,7 @@ public partial class MainWindow : Window
         Log(L.Welcome);
         Log(L.T($"المحرك: {NativeCore.Version()} | الإصدار {SelfUpdate.CurrentVersion}",
                 $"Engine: {NativeCore.Version()} | Version {SelfUpdate.CurrentVersion}"));
-        _ = Task.Run(async () =>
+        if (_checkUpdatesOnStartup) _ = Task.Run(async () =>
         {
             try
             {
@@ -108,6 +109,9 @@ public partial class MainWindow : Window
             if (doc.RootElement.TryGetProperty("language", out var lang)
                 && lang.GetString() == "en")
                 L.Current = AppLanguage.English;
+            if (doc.RootElement.TryGetProperty("checkUpdatesOnStartup", out var check)
+                && check.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                _checkUpdatesOnStartup = check.GetBoolean();
             if (doc.RootElement.TryGetProperty("favorites", out var favs)
                 && favs.ValueKind == JsonValueKind.Array)
                 foreach (var fav in favs.EnumerateArray())
@@ -124,7 +128,8 @@ public partial class MainWindow : Window
             File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new
             {
                 language = L.IsArabic ? "ar" : "en",
-                favorites = _favorites.ToArray()
+                favorites = _favorites.ToArray(),
+                checkUpdatesOnStartup = _checkUpdatesOnStartup
             }));
         }
         catch { /* non-fatal */ }

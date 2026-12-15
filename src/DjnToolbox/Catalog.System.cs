@@ -1438,6 +1438,28 @@ public partial class MainWindow
 
     private List<ToolItem> UtilityTools() => new()
     {
+        Tool("🔔 فحص التحديثات عند التشغيل", "🔔 Update check on startup",
+            "عند الفتح، دجن بيسأل GitHub عن إصدار جديد — شغّله أو اقفله",
+            "On launch Djn asks GitHub about a new version — turn it on or off",
+            () =>
+            {
+                bool enable = Confirm(
+                    _checkUpdatesOnStartup
+                        ? "فحص التحديثات عند التشغيل شغال. إيقافه؟ (زرار فحص التحديثات اليدوي هيفضل شغال)"
+                        : "فحص التحديثات عند التشغيل مقفول. تشغيله؟",
+                    _checkUpdatesOnStartup
+                        ? "The startup update check is on. Turn it off? (The manual check button keeps working)"
+                        : "The startup update check is off. Turn it on?");
+                if (!enable) return Task.FromResult<string?>(L.Cancelled);
+                _checkUpdatesOnStartup = !_checkUpdatesOnStartup;
+                SaveSettings();
+                return Task.FromResult<string?>(_checkUpdatesOnStartup
+                    ? L.T("✅ فحص التحديثات عند التشغيل شغال.",
+                          "✅ Startup update check is on.")
+                    : L.T("✅ فحص التحديثات عند التشغيل مقفول. مش هنتصل بـGitHub عند الفتح.",
+                          "✅ Startup update check is off. No GitHub request on launch."));
+            }),
+
         Tool("🔐 مولّد كلمات سر قوية", "🔐 Strong password generator",
             "كلمة سر عشوائية آمنة ونسخها", "Secure random password, copied for you",
             () =>

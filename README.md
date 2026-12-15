@@ -50,6 +50,11 @@ Everything destructive asks first. Cleanup only touches known
 temp/cache locations. System tools run from an internal allowlist,
 never through a shell.
 
+One network note, so there are no surprises: when Djn starts it asks
+GitHub whether a newer release exists. That is the only automatic
+request it makes, and you can turn it off in Utilities (the manual
+update button keeps working either way).
+
 ## Honest limits
 
 Djn is not an antivirus and doesn't replace Defender. It also
