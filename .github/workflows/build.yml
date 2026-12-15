@@ -15,7 +15,7 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # On a release tag, the tag, the csproj and Cargo.toml must all
       # agree, or the build stops here instead of shipping a version
