@@ -24,15 +24,17 @@ public partial class App : Application
     private static void ReportCrash(Exception? exception)
     {
         if (exception == null) return;
-        string logPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-            "Djn-crash.log");
+        string logDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "DjnToolbox", "logs");
+        string logPath = Path.Combine(logDir, "Djn-crash.log");
         try
         {
+            Directory.CreateDirectory(logDir);
             File.AppendAllText(logPath,
                 $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {exception}\n\n");
         }
-        catch { /* desktop not writable; still show the message */ }
+        catch { /* log folder not writable; still show the message */ }
         try
         {
             MessageBox.Show(
