@@ -1377,9 +1377,27 @@ public partial class MainWindow
                                     $"Downloading {app.Name} from the official site..."));
                             using var http = new System.Net.Http.HttpClient();
                             http.Timeout = TimeSpan.FromMinutes(30);
-                            byte[] bytes = await http.GetByteArrayAsync(app.OfficialUrl);
-                            await File.WriteAllBytesAsync(dest, bytes);
-                            ProcessRunner.LaunchInstaller(dest);
+                            using var response = await http.GetAsync(app.OfficialUrl,
+                                System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+                            response.EnsureSuccessStatusCode();
+                            await using (var file = File.Create(dest))
+                                await response.Content.CopyToAsync(file);
+                            // Known publishers for the direct-download
+                            // fallback; the signature must match before
+                            // anything is launched.
+                            string? publisher = app.Id switch
+                            {
+                                "Google.Chrome" => "Google",
+                                "Mozilla.Firefox" => "Mozilla",
+                                "Brave.Brave" => "Brave",
+                                "Microsoft.VisualStudioCode" => "Microsoft",
+                                "Telegram.TelegramDesktop" => "Telegram",
+                                "Discord.Discord" => "Discord",
+                                "Zoom.Zoom" => "Zoom",
+                                "Valve.Steam" => "Valve",
+                                _ => null
+                            };
+                            ProcessRunner.LaunchInstaller(dest, publisher);
                             results.Add(L.T(
                                 $"✅ {app.Name}: اتنزّل من الموقع الرسمي وفتح المثبّت — كمّل التثبيت من النافذة.",
                                 $"✅ {app.Name}: downloaded from the official site and launched the installer — finish in its window."));
