@@ -408,17 +408,18 @@ public partial class MainWindow
     {
         Tool("⏰ مؤقت تركيز بومودورو", "⏰ Pomodoro focus timer",
             "25 دقيقة تركيز مع تنبيه عند الانتهاء", "25 minutes of focus with a finish alert",
-            async () =>
+            () =>
             {
                 if (!Confirm("بدء مؤقت تركيز 25 دقيقة؟", "Start a 25-minute focus timer?"))
-                    return L.Cancelled;
+                    return Task.FromResult<string?>(L.Cancelled);
                 _ = Task.Run(async () =>
                 {
                     await Task.Delay(TimeSpan.FromMinutes(25));
                     System.Media.SystemSounds.Exclamation.Play();
                 });
-                return L.T("⏰ المؤقت شغال، هينبهك بعد 25 دقيقة. ركز!",
-                           "⏰ Timer running, alert in 25 minutes. Focus!");
+                return Task.FromResult<string?>(L.T(
+                    "⏰ المؤقت شغال، هينبهك بعد 25 دقيقة. ركز!",
+                    "⏰ Timer running, alert in 25 minutes. Focus!"));
             }),
         Tool("🎲 مولد أرقام عشوائية", "🎲 Random number generator",
             "رقم عشوائي آمن في أي مدى", "Secure random number in any range",
