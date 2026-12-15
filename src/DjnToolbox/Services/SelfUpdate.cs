@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Reflection;
 using System.Text.Json;
 
 namespace DjnToolbox.Services;
@@ -12,7 +13,32 @@ namespace DjnToolbox.Services;
 /// </summary>
 public static class SelfUpdate
 {
-    public const string CurrentVersion = "1.4.0";
+    // Single source of truth: the assembly version, which comes from
+    // <Version> in the csproj and is injected from the release tag in CI.
+    // Never hard-code a version number here again.
+    public static string CurrentVersion { get; } = Normalize(
+        Assembly.GetExecutingAssembly().GetName().Version);
+
+    /// <summary>Normalize to major.minor.patch so 1.4, 1.4.0 and
+    /// 1.4.0.0 all compare equal and never trigger an update loop.</summary>
+    private static string Normalize(Version? version) => version == null
+        ? "0.0.0"
+        : $"{version.Major}.{Math.Max(0, version.Minor)}.{Math.Max(0, version.Build)}";
+
+    private static bool TryNormalize(string text, out Version version)
+    {
+        string clean = text.Trim().TrimStart('v', 'V');
+        int cut = clean.IndexOfAny(new[] { '-', '+' });
+        if (cut >= 0) clean = clean[..cut];
+        if (Version.TryParse(clean, out var parsed))
+        {
+            version = new Version(parsed.Major, Math.Max(0, parsed.Minor),
+                Math.Max(0, parsed.Build));
+            return true;
+        }
+        version = new Version(0, 0, 0);
+        return false;
+    }
     private const string LatestReleaseApi =
         "https://api.github.com/repos/Ziad-Dev187/djn-windows-toolbox/releases/latest";
 
@@ -26,11 +52,11 @@ public static class SelfUpdate
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         string tag = root.GetProperty("tag_name").GetString() ?? "";
-        string version = tag.TrimStart('v');
-        if (!Version.TryParse(version, out var latest)
-            || !Version.TryParse(CurrentVersion, out var current)
+        if (!TryNormalize(tag, out var latest)
+            || !TryNormalize(CurrentVersion, out var current)
             || latest <= current)
             return null;
+        string version = Normalize(latest);
         string? downloadUrl = null;
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {

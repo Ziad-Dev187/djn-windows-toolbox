@@ -112,7 +112,7 @@ public partial class MainWindow
                 var (_, ramTotal, _) = SystemInfo.RamUsage();
                 var lines = new List<string>
                 {
-                    $"Djn v1.4.0 — {DateTime.Now}",
+                    $"Djn v{SelfUpdate.CurrentVersion} — {DateTime.Now}",
                     $"Windows: {SystemInfo.WindowsVersion()}",
                     $"CPU: {SystemInfo.CpuName()}",
                     $"RAM: {SystemInfo.FormatBytes(ramTotal)}",
