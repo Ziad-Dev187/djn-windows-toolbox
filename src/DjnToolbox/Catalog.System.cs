@@ -1347,15 +1347,19 @@ public partial class MainWindow
                             new[] { "install", "--id", app.Id, "-e" }
                         })
                         {
+                            int exitCode = -1;
                             try
                             {
-                                lastOutput = await ProcessRunner.RunCaptureAsync(
-                                    "winget.exe", args, timeoutSeconds: 1800);
+                                (exitCode, lastOutput) =
+                                    await ProcessRunner.RunCaptureWithExitAsync(
+                                        "winget.exe", args, timeoutSeconds: 1800);
                             }
                             catch (Exception ex) { lastOutput = ex.Message; }
-                            installed = lastOutput.Contains("Successfully installed", StringComparison.OrdinalIgnoreCase)
-                                        || lastOutput.Contains("already installed", StringComparison.OrdinalIgnoreCase)
-                                        || lastOutput.Contains("تم التثبيت بنجاح");
+                            // Judge by exit code, not by winget's message
+                            // text, which changes with the Windows language.
+                            // 0 = installed. -1978335189 (0x8A15002B) =
+                            // already installed, no newer version applies.
+                            installed = exitCode == 0 || exitCode == -1978335189;
                             if (installed) break;
                         }
                     }

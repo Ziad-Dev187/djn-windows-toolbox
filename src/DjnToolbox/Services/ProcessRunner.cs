@@ -131,7 +131,13 @@ public static class ProcessRunner
     }
 
     /// <summary>Run and capture output. Throws on timeout.</summary>
-    public static async Task<string> RunCaptureAsync(string exe, string[] args, int timeoutSeconds = 120)
+    public static async Task<string> RunCaptureAsync(string exe, string[] args, int timeoutSeconds = 120) =>
+        (await RunCaptureWithExitAsync(exe, args, timeoutSeconds)).Output;
+
+    /// <summary>Run, capture output and return the exit code too, so
+    /// callers can judge success without matching localized text.</summary>
+    public static async Task<(int ExitCode, string Output)> RunCaptureWithExitAsync(
+        string exe, string[] args, int timeoutSeconds = 120)
     {
         var psi = new ProcessStartInfo
         {
@@ -154,7 +160,9 @@ public static class ProcessRunner
         }
         string output = (await stdoutTask).Trim();
         string error = (await stderrTask).Trim();
-        return string.IsNullOrEmpty(error) ? output : output + Environment.NewLine + error;
+        string combined = string.IsNullOrEmpty(error)
+            ? output : output + Environment.NewLine + error;
+        return (proc.ExitCode, combined);
     }
 
     /// <summary>Launch a GUI tool / settings page and return immediately.</summary>
