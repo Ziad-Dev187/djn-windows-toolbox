@@ -138,12 +138,39 @@ public static class SelfUpdate
         string currentExe = Environment.ProcessPath
             ?? throw new InvalidOperationException("Cannot locate current executable.");
         string installDir = Path.GetDirectoryName(currentExe)!;
+        string newExe = Path.Combine(extractDir, "Djn.exe");
+        string newDll = Path.Combine(extractDir, "djn_core.dll");
+        string currentDll = Path.Combine(installDir, "djn_core.dll");
+        // cmd expands %VAR% inside the script, so a folder name with a
+        // percent sign (like "100%") would corrupt every path. Refuse
+        // and let the user update by hand from the release page.
+        foreach (string path in new[] { currentExe, newExe, newDll, tempDir })
+            if (path.Contains('%') || path.Contains('"'))
+                throw new InvalidOperationException(
+                    "Automatic update cannot run from a folder whose name " +
+                    "contains % or a quote. Please download the new version " +
+                    "from the release page and replace Djn.exe by hand. " +
+                    "Nothing was changed.");
         string scriptPath = Path.Combine(tempDir, "update.cmd");
+        // Retry while the old exe is still locked, keep the previous exe
+        // as Djn.exe.bak, and restore it if the swap never succeeds so
+        // the user is never left with a half-copied program.
         string script = string.Join("\r\n",
             "@echo off",
-            "timeout /t 2 /nobreak >nul",
-            $"copy /y \"{Path.Combine(extractDir, "Djn.exe")}\" \"{currentExe}\" >nul",
-            $"if exist \"{Path.Combine(extractDir, "djn_core.dll")}\" copy /y \"{Path.Combine(extractDir, "djn_core.dll")}\" \"{Path.Combine(installDir, "djn_core.dll")}\" >nul",
+            "setlocal DisableDelayedExpansion",
+            $"copy /y \"{currentExe}\" \"{currentExe}.bak\" >nul 2>&1",
+            "set /a tries=0",
+            ":wait",
+            "timeout /t 1 /nobreak >nul",
+            $"copy /y \"{newExe}\" \"{currentExe}\" >nul 2>&1",
+            "if not errorlevel 1 goto swapped",
+            "set /a tries+=1",
+            "if %tries% lss 30 goto wait",
+            $"copy /y \"{currentExe}.bak\" \"{currentExe}\" >nul 2>&1",
+            "goto launch",
+            ":swapped",
+            $"if exist \"{newDll}\" copy /y \"{newDll}\" \"{currentDll}\" >nul 2>&1",
+            ":launch",
             $"start \"\" \"{currentExe}\"",
             "del \"%~f0\"");
         await File.WriteAllTextAsync(scriptPath, script);
