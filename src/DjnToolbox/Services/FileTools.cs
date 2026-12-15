@@ -3,6 +3,7 @@ using SharpCompress.Archives;
 using SharpCompress.Writers;
 using SharpCompress.Common;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace DjnToolbox.Services;
 
@@ -19,11 +20,96 @@ public static class FileTools
         ["Programs"] = new[] { ".exe", ".msi", ".apk" }
     };
 
+    /// <summary>Refuse to reorganize or rename inside system and
+    /// program folders, where moving files breaks installed software.</summary>
+    public static void GuardUserFolder(string folder)
+    {
+        string full = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar);
+        string? root = Path.GetPathRoot(full);
+        if (root != null && full.Equals(
+                root.TrimEnd(Path.DirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                "Refusing to reorganize a whole drive. Pick a normal folder.");
+        var blocked = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+        };
+        foreach (string dir in blocked)
+        {
+            if (string.IsNullOrEmpty(dir)) continue;
+            string prefix = Path.GetFullPath(dir)
+                .TrimEnd(Path.DirectorySeparatorChar);
+            if (full.Equals(prefix, StringComparison.OrdinalIgnoreCase)
+                || full.StartsWith(prefix + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(
+                    "Refusing to reorganize a system or program folder: " + full);
+        }
+    }
+
+    private static string JournalDir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "DjnToolbox", "journals");
+
+    /// <summary>Record every move so the last organize/rename can be
+    /// undone. Returns the journal path, or null if nothing moved.</summary>
+    private static string? WriteJournal(List<(string From, string To)> moves)
+    {
+        if (moves.Count == 0) return null;
+        Directory.CreateDirectory(JournalDir);
+        string path = Path.Combine(JournalDir,
+            $"moves-{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(
+            moves.Select(m => new[] { m.From, m.To }).ToList()));
+        return path;
+    }
+
+    /// <summary>Undo the most recent organize/rename journal: move
+    /// everything back, skipping anything that no longer fits.</summary>
+    public static (int Restored, int Skipped) UndoLastMoves()
+    {
+        if (!Directory.Exists(JournalDir)) return (0, 0);
+        string? latest = Directory.EnumerateFiles(JournalDir, "moves-*.json")
+            .OrderByDescending(f => f).FirstOrDefault();
+        if (latest == null) return (0, 0);
+        var moves = JsonSerializer.Deserialize<List<string[]>>(
+            File.ReadAllText(latest)) ?? new List<string[]>();
+        int restored = 0, skipped = 0;
+        foreach (string[] move in moves.AsEnumerable().Reverse())
+        {
+            try
+            {
+                if (move.Length != 2 || !File.Exists(move[1])
+                    || File.Exists(move[0]))
+                {
+                    skipped++;
+                    continue;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(move[0])!);
+                File.Move(move[1], move[0]);
+                restored++;
+            }
+            catch { skipped++; }
+        }
+        try { File.Delete(latest); } catch { /* already gone */ }
+        return (restored, skipped);
+    }
+
     public static Dictionary<string, List<FileInfo>> OrganizePlan(string folder)
     {
+        GuardUserFolder(folder);
         var plan = new Dictionary<string, List<FileInfo>>();
         foreach (var file in new DirectoryInfo(folder).EnumerateFiles())
         {
+            if ((file.Attributes & FileAttributes.ReparsePoint) != 0)
+                continue; // never move links
             string category = "Other";
             foreach (var (name, exts) in Categories)
                 if (exts.Contains(file.Extension.ToLowerInvariant())) { category = name; break; }
@@ -35,7 +121,8 @@ public static class FileTools
 
     public static int ExecuteOrganize(string folder, Dictionary<string, List<FileInfo>> plan)
     {
-        int moved = 0;
+        GuardUserFolder(folder);
+        var moves = new List<(string, string)>();
         foreach (var (category, files) in plan)
         {
             string dest = Path.Combine(folder, category);
@@ -45,10 +132,16 @@ public static class FileTools
                 string target = Path.Combine(dest, file.Name);
                 if (File.Exists(target))
                     target = Path.Combine(dest, $"{file.Name[..^file.Extension.Length]}_{DateTime.Now:HHmmss}{file.Extension}");
-                try { File.Move(file.FullName, target); moved++; } catch { /* locked */ }
+                try
+                {
+                    File.Move(file.FullName, target);
+                    moves.Add((file.FullName, target));
+                }
+                catch { /* locked */ }
             }
         }
-        return moved;
+        WriteJournal(moves);
+        return moves.Count;
     }
 
     public static List<FileInfo> LargestFiles(string folder, int count)
@@ -196,20 +289,45 @@ public static class FileTools
         return result;
     }
 
-    public static int BatchRename(string folder, string prefix)
+    /// <summary>The exact renames a batch rename would do, so the user
+    /// sees them before anything changes.</summary>
+    public static List<(string From, string To)> BatchRenamePlan(
+        string folder, string prefix)
     {
-        // Prefix is validated by the caller; still strip path characters defensively.
-        string safePrefix = string.Concat(prefix.Where(c => !Path.GetInvalidFileNameChars().Contains(c)));
-        var files = new DirectoryInfo(folder).EnumerateFiles().OrderBy(f => f.Name).ToList();
-        int renamed = 0;
+        GuardUserFolder(folder);
+        string safePrefix = string.Concat(prefix.Where(
+            c => !Path.GetInvalidFileNameChars().Contains(c)));
+        var files = new DirectoryInfo(folder).EnumerateFiles()
+            .Where(f => (f.Attributes & FileAttributes.ReparsePoint) == 0)
+            .OrderBy(f => f.Name).ToList();
+        var plan = new List<(string, string)>();
         for (int i = 0; i < files.Count; i++)
         {
-            string target = Path.Combine(folder, $"{safePrefix}_{i + 1:D3}{files[i].Extension}");
-            if (string.Equals(target, files[i].FullName, StringComparison.OrdinalIgnoreCase)) continue;
+            string target = Path.Combine(folder,
+                $"{safePrefix}_{i + 1:D3}{files[i].Extension}");
+            if (string.Equals(target, files[i].FullName,
+                    StringComparison.OrdinalIgnoreCase))
+                continue;
             if (File.Exists(target)) continue;
-            try { File.Move(files[i].FullName, target); renamed++; } catch { /* locked */ }
+            plan.Add((files[i].FullName, target));
         }
-        return renamed;
+        return plan;
+    }
+
+    public static int BatchRename(string folder, string prefix)
+    {
+        var moves = new List<(string, string)>();
+        foreach (var (from, to) in BatchRenamePlan(folder, prefix))
+        {
+            try
+            {
+                File.Move(from, to);
+                moves.Add((from, to));
+            }
+            catch { /* locked */ }
+        }
+        WriteJournal(moves);
+        return moves.Count;
     }
 
     /// <summary>Overwrite with random data, flush, then delete. Rust core preferred.</summary>

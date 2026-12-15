@@ -25,7 +25,8 @@ public partial class MainWindow
                              $"Move {total} files?\n{summary}"))
                     return L.Cancelled;
                 int moved = await Task.Run(() => FileTools.ExecuteOrganize(folder, plan));
-                return L.T($"✅ اتنظم {moved} ملف.", $"✅ Organized {moved} files.");
+                return L.T($"✅ اتنظم {moved} ملف. للتراجع: أداة التراجع عن آخر تنظيم.",
+                           $"✅ Organized {moved} files. To undo: the undo last organize tool.");
             }),
 
         Tool("🐘 أكبر 50 ملف في مجلد", "🐘 Largest 50 files",
@@ -149,12 +150,39 @@ public partial class MainWindow
                 if (folder == null) return null;
                 string? prefix = AskText("البادئة (مثال: photo):", "Prefix (e.g. photo):", "file");
                 if (string.IsNullOrWhiteSpace(prefix)) return null;
-                int count = Directory.EnumerateFiles(folder).Count();
-                if (!Confirm($"إعادة تسمية {count} ملف إلى {prefix}_001, {prefix}_002 ...؟",
-                             $"Rename {count} files to {prefix}_001, {prefix}_002 ...?"))
+                var renamePlan = await Task.Run(
+                    () => FileTools.BatchRenamePlan(folder, prefix));
+                if (renamePlan.Count == 0)
+                    return L.T("مفيش ملفات تتسمى.", "No files to rename.");
+                string preview = Lines(renamePlan.Take(15).Select(m =>
+                    $"{Path.GetFileName(m.From)}  ←  {Path.GetFileName(m.To)}"));
+                if (renamePlan.Count > 15)
+                    preview += L.T($"\n... و{renamePlan.Count - 15} ملف كمان",
+                                   $"\n... and {renamePlan.Count - 15} more");
+                if (!Confirm($"إعادة تسمية {renamePlan.Count} ملف؟\n\n{preview}",
+                             $"Rename {renamePlan.Count} files?\n\n{preview}"))
                     return L.Cancelled;
                 int renamed = await Task.Run(() => FileTools.BatchRename(folder, prefix));
-                return L.T($"✅ اتسمى {renamed} ملف.", $"✅ Renamed {renamed} files.");
+                return L.T($"✅ اتسمى {renamed} ملف. للتراجع: أداة التراجع عن آخر تنظيم.",
+                           $"✅ Renamed {renamed} files. To undo: the undo last organize tool.");
+            }),
+
+        Tool("↩️ التراجع عن آخر تنظيم أو تسمية", "↩️ Undo last organize or rename",
+            "يرجع الملفات لأماكنها وأسمائها قبل آخر عملية",
+            "Put files back where they were before the last operation",
+            async () =>
+            {
+                if (!Confirm("التراجع عن آخر تنظيم أو إعادة تسمية؟",
+                             "Undo the last organize or batch rename?"))
+                    return L.Cancelled;
+                var (restored, skipped) = await Task.Run(FileTools.UndoLastMoves);
+                if (restored == 0 && skipped == 0)
+                    return L.T("مفيش عملية سابقة للتراجع عنها.",
+                               "Nothing to undo.");
+                return L.T($"✅ رجع {restored} ملف" +
+                               (skipped > 0 ? $"، واتخطى {skipped} (اتنقل أو اتحذف بعدها)." : "."),
+                           $"✅ Restored {restored} file(s)" +
+                               (skipped > 0 ? $", skipped {skipped} (moved or deleted since)." : "."));
             }),
 
         Tool("🔑 بصمة ملف SHA-256", "🔑 File SHA-256 hash",
