@@ -65,16 +65,22 @@ jobs:
         run: |
           Copy-Item src/djn-core/target/release/djn_core.dll publish/win-x64/
           Compress-Archive -Path publish/win-x64/* -DestinationPath Djn-win-x64.zip
+          $hash = (Get-FileHash Djn-win-x64.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  Djn-win-x64.zip" | Out-File -Encoding ascii SHA256SUMS
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: Djn-win-x64
-          path: Djn-win-x64.zip
+          path: |
+            Djn-win-x64.zip
+            SHA256SUMS
 
       - name: Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: Djn-win-x64.zip
+          files: |
+            Djn-win-x64.zip
+            SHA256SUMS
           generate_release_notes: true

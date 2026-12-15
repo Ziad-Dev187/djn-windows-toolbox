@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace DjnToolbox.Services;
@@ -42,7 +43,8 @@ public static class SelfUpdate
     private const string LatestReleaseApi =
         "https://api.github.com/repos/Ziad-Dev187/djn-windows-toolbox/releases/latest";
 
-    public sealed record UpdateInfo(string Version, string DownloadUrl, string ReleaseUrl);
+    public sealed record UpdateInfo(string Version, string DownloadUrl,
+        string ReleaseUrl, string ZipName, string? ChecksumsUrl);
 
     public static async Task<UpdateInfo?> CheckAsync()
     {
@@ -58,15 +60,54 @@ public static class SelfUpdate
             return null;
         string version = Normalize(latest);
         string? downloadUrl = null;
+        string zipName = "";
+        string? checksumsUrl = null;
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
             string name = asset.GetProperty("name").GetString() ?? "";
             if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
                 downloadUrl = asset.GetProperty("browser_download_url").GetString();
+                zipName = name;
+            }
+            else if (name.Equals("SHA256SUMS", StringComparison.OrdinalIgnoreCase))
+                checksumsUrl = asset.GetProperty("browser_download_url").GetString();
         }
         if (downloadUrl == null) return null;
         string releaseUrl = root.GetProperty("html_url").GetString() ?? "";
-        return new UpdateInfo(version, downloadUrl, releaseUrl);
+        return new UpdateInfo(version, downloadUrl, releaseUrl, zipName, checksumsUrl);
+    }
+
+    /// <summary>When the release carries a SHA256SUMS file, the zip must
+    /// match its listed hash before anything is extracted. Releases
+    /// without one still update (older releases), but a mismatch or a
+    /// missing entry refuses the update and deletes the download.</summary>
+    private static async Task VerifyChecksumAsync(HttpClient http,
+        UpdateInfo update, string zipPath)
+    {
+        string sums = await http.GetStringAsync(update.ChecksumsUrl);
+        string? expected = null;
+        foreach (string line in sums.Split('\n'))
+        {
+            string[] parts = line.Trim().Split(
+                new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2
+                && parts[1].TrimStart('*').Equals(update.ZipName,
+                    StringComparison.OrdinalIgnoreCase))
+                expected = parts[0];
+        }
+        string actual;
+        await using (var stream = File.OpenRead(zipPath))
+            actual = Convert.ToHexString(
+                await SHA256.HashDataAsync(stream)).ToLowerInvariant();
+        if (expected == null
+            || !actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
+        {
+            try { File.Delete(zipPath); } catch { /* best effort */ }
+            throw new InvalidOperationException(
+                "Update checksum does not match SHA256SUMS. " +
+                "The download was deleted and nothing was changed.");
+        }
     }
 
     /// <summary>Download the new version and launch the swap script.
@@ -79,8 +120,13 @@ public static class SelfUpdate
         using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) })
         {
             http.DefaultRequestHeaders.UserAgent.ParseAdd("Djn-Updater");
-            byte[] bytes = await http.GetByteArrayAsync(update.DownloadUrl);
-            await File.WriteAllBytesAsync(zipPath, bytes);
+            using var response = await http.GetAsync(update.DownloadUrl,
+                HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+            await using (var file = File.Create(zipPath))
+                await response.Content.CopyToAsync(file);
+            if (update.ChecksumsUrl != null)
+                await VerifyChecksumAsync(http, update, zipPath);
         }
         string extractDir = Path.Combine(tempDir, "extracted");
         if (Directory.Exists(extractDir)) Directory.Delete(extractDir, recursive: true);

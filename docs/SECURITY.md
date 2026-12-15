@@ -20,6 +20,17 @@ reverse engineered. The goal here is to raise the cost far beyond the value:
    path allow-list with canonicalization, reparse points never followed,
    protected system processes cannot be killed.
 
+## Updates
+
+Releases ship a `SHA256SUMS` file next to the zip. When it is present,
+the app checks the downloaded zip against it before extracting and
+refuses the update on any mismatch. That catches corrupted or swapped
+downloads, but it is not a signature: someone who controls the release
+could replace both files. Signing the checksum file is the next step
+and needs a private key held by the maintainer (offline or as a
+protected CI secret); until that key exists, treat the checksum as an
+integrity check, not proof of who published the release.
+
 ## Planned, not implemented
 
 - Code signing with a real certificate (removes SmartScreen warnings and
