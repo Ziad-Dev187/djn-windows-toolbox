@@ -25,14 +25,81 @@ public static class ProcessRunner
         "bcdedit.exe", "nvidia-smi.exe", "sc.exe"
     };
 
+    // WARNING for future edits: powershell.exe, reg.exe, net.exe, sc.exe,
+    // bcdedit.exe and cscript.exe can do almost anything once running.
+    // They are only safe here because every call site passes constant
+    // arguments written in this codebase. Never pass user-typed text to
+    // them, and never build their arguments by string interpolation
+    // (the one debloat script interpolates a package name taken only
+    // from the internal bloat list, never from the user).
+
+    /// <summary>Folders a resolved tool is allowed to live in. The check
+    /// is on the full resolved path, not just the file name, so a rooted
+    /// path like C:\anything\powershell.exe is refused.</summary>
+    private static string[] AllowedDirs()
+    {
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        return new[]
+        {
+            Environment.SystemDirectory,
+            Path.Combine(windows, "SysWOW64"),
+            windows,
+            Path.Combine(programFiles, "Windows Defender"),
+            Path.Combine(programFiles, "NVIDIA Corporation"),
+            Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData),
+                "Microsoft", "WindowsApps")
+        };
+    }
+
+    private static bool IsInAllowedDir(string fullPath)
+    {
+        foreach (string dir in AllowedDirs())
+        {
+            string prefix = Path.GetFullPath(dir)
+                .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (fullPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
     private static string Resolve(string exe)
     {
         string name = Path.GetFileName(exe);
         if (!Allowed.Contains(name))
             throw new InvalidOperationException($"Executable not allowed: {name}");
-        if (Path.IsPathRooted(exe)) return exe;
-        string system32 = Path.Combine(Environment.SystemDirectory, name);
-        return File.Exists(system32) ? system32 : name;
+        if (Path.IsPathRooted(exe))
+        {
+            string full = Path.GetFullPath(exe);
+            if (!IsInAllowedDir(full) || !File.Exists(full))
+                throw new InvalidOperationException(
+                    $"Executable path not allowed: {full}");
+            return full;
+        }
+        // Bare name: look only in the known system locations, in order.
+        // No PATH search, so nothing planted earlier in PATH can shadow
+        // a system tool.
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var candidates = new List<string>
+        {
+            Path.Combine(Environment.SystemDirectory, name),
+            Path.Combine(windows, "SysWOW64", name),
+            Path.Combine(windows, name),
+            Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData),
+                "Microsoft", "WindowsApps", name),
+            Path.Combine(programFiles, "NVIDIA Corporation", "NVSMI", name)
+        };
+        if (name.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase))
+            candidates.Insert(0, Path.Combine(Environment.SystemDirectory,
+                "WindowsPowerShell", "v1.0", name));
+        foreach (string candidate in candidates)
+            if (File.Exists(candidate)) return candidate;
+        throw new InvalidOperationException(
+            $"{name} was not found in the Windows system folders.");
     }
 
     /// <summary>Launch an installer the app itself downloaded into the
@@ -191,7 +258,13 @@ public static class ProcessRunner
             UseShellExecute = true,
             Verb = "runas"
         };
-        // Fixed internal command only; arguments come from code, never user text.
+        // Fixed internal command only; arguments come from code, never
+        // user text. Refuse anything that could break out of the
+        // joined command line.
+        foreach (string arg in args)
+            if (arg.Any(c => char.IsWhiteSpace(c) || c == '"' || c == '&'
+                    || c == '|' || c == '^' || c == '%'))
+                throw new InvalidOperationException("Argument not allowed: " + arg);
         psi.ArgumentList.Add("/k");
         psi.ArgumentList.Add(resolved + " " + string.Join(" ", args));
         Process.Start(psi);
