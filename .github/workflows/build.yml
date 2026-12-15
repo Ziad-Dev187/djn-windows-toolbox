@@ -35,7 +35,7 @@ jobs:
           "DJN_VERSION=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Set up .NET 8
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "8.0.x"
 
