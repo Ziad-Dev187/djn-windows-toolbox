@@ -755,8 +755,11 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Searchable multi-select list dialog. Returns chosen indices.</summary>
-    public int[] PickManyFromList(string arabic, string english, IReadOnlyList<string> items)
+    public int[] PickManyFromList(string arabic, string english,
+        IReadOnlyList<string> items, IReadOnlyCollection<int>? preselected = null)
     {
+        var selected = preselected != null
+            ? new HashSet<int>(preselected) : new HashSet<int>();
         var search = new TextBox
         {
             Margin = new Thickness(0, 0, 0, 8),
@@ -772,8 +775,6 @@ public partial class MainWindow : Window
         };
         void Refresh(string filter)
         {
-            var selected = list.SelectedItems.Cast<ListBoxItem>()
-                .Select(i => (int)i.Tag).ToHashSet();
             list.Items.Clear();
             for (int i = 0; i < items.Count; i++)
             {
@@ -785,6 +786,15 @@ public partial class MainWindow : Window
                 if (selected.Contains(i)) list.SelectedItems.Add(item);
             }
         }
+        list.SelectionChanged += (_, _) =>
+        {
+            foreach (ListBoxItem item in list.Items)
+            {
+                int index = (int)item.Tag;
+                if (list.SelectedItems.Contains(item)) selected.Add(index);
+                else selected.Remove(index);
+            }
+        };
         Refresh("");
         search.TextChanged += (_, _) => Refresh(search.Text.Trim());
 
@@ -821,8 +831,7 @@ public partial class MainWindow : Window
         list.MouseDoubleClick += (_, _) => dialog.DialogResult = true;
         search.Focus();
         if (dialog.ShowDialog() != true) return Array.Empty<int>();
-        return list.SelectedItems.Cast<ListBoxItem>()
-            .Select(i => (int)i.Tag).OrderBy(i => i).ToArray();
+        return selected.OrderBy(i => i).ToArray();
     }
 
     /// <summary>Run heavy work off the UI thread; result text goes to output.</summary>
