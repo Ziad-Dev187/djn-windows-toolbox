@@ -1,11 +1,5 @@
 # Changelog
 
-## 1.4.1
-
-- Cleanup only, no behaviour or interface changes: unified licence,
-  removed old version numbering from files and comments, cleaned up
-  code comments and documentation.
-
 ## 1.4.0 — 2026-12-12
 
 - Dashboard: live network speed (down/up) and CPU temperature when the
@@ -14,6 +8,8 @@
 - Full health report with score and prioritized recommendations.
 - ⏰ Quick alarms and quick notes in Utilities.
 - Keyboard shortcuts: Ctrl+F search, Ctrl+1..9 switch sections.
+- Cleanup: unified licence, removed old version numbering from files
+  and comments, cleaned up code comments and documentation.
 
 ## 1.3.1 — 2026-12-12
 
