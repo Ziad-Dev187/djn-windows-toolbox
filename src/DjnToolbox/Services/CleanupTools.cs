@@ -10,7 +10,30 @@ namespace DjnToolbox.Services;
 /// </summary>
 public static class CleanupTools
 {
-    public static string UserTemp => Path.GetTempPath();
+    /// <summary>The user's temp folder. %TEMP% can point anywhere, so
+    /// only trust it when it sits under the user profile (or is the
+    /// Windows temp folder); otherwise fall back to the standard place
+    /// instead of aiming "clean temp" at an unexpected folder.</summary>
+    public static string UserTemp
+    {
+        get
+        {
+            string temp = Path.GetFullPath(Path.GetTempPath())
+                .TrimEnd(Path.DirectorySeparatorChar);
+            string profile = Environment.GetFolderPath(
+                Environment.SpecialFolder.UserProfile);
+            string windowsTemp = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
+            bool sane = temp.StartsWith(
+                    profile.TrimEnd(Path.DirectorySeparatorChar)
+                        + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase)
+                || temp.Equals(windowsTemp, StringComparison.OrdinalIgnoreCase);
+            return sane ? temp : Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Temp");
+        }
+    }
     public static string WindowsTemp => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
     public static string UpdateCache => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
         "SoftwareDistribution", "Download");
@@ -23,20 +46,26 @@ public static class CleanupTools
     public static string DeliveryCache => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
         "SoftwareDistribution", "DeliveryOptimization");
 
-    private static string[] AllowedRoots() => new[]
+    /// <summary>Exact folders that may be cleaned, nothing wider. For
+    /// browsers these are the cache subfolders themselves, never the
+    /// whole "User Data" or "Profiles" root, so a wrong path can never
+    /// reach passwords, cookies or history.</summary>
+    private static List<string> AllowedLeaves()
     {
-        UserTemp, WindowsTemp, UpdateCache, WerReports, CrashDumps,
-        ThumbnailCache, ShaderCache, DeliveryCache,
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Google", "Chrome", "User Data"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Microsoft", "Edge", "User Data"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Mozilla", "Firefox", "Profiles"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NVIDIA", "DXCache"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NVIDIA", "GLCache"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AMD", "DxCache")
-    };
+        var leaves = new List<string>
+        {
+            UserTemp, WindowsTemp, UpdateCache, WerReports, CrashDumps,
+            ThumbnailCache, ShaderCache, DeliveryCache,
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "NVIDIA", "DXCache"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "NVIDIA", "GLCache"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AMD", "DxCache")
+        };
+        leaves.AddRange(BrowserCaches().Select(c => c.Path));
+        return leaves;
+    }
 
     public static long FolderSize(string path)
     {
@@ -53,26 +82,19 @@ public static class CleanupTools
         return total;
     }
 
-    private static bool IsInsideAllowedRoot(string fullPath)
-    {
-        foreach (var root in AllowedRoots())
-        {
-            string rootFull = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            if (fullPath.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase)) return true;
-        }
-        return false;
-    }
-
-    /// <summary>Delete contents of an allow-listed cache folder. Returns bytes freed.</summary>
+    /// <summary>Delete contents of an allow-listed cache folder. The
+    /// folder itself must be on the leaf allow-list; cleaning a parent
+    /// root (like a browser's whole profile folder) is refused.
+    /// Returns bytes freed.</summary>
     public static long ClearFolder(string path)
     {
-        string full = Path.GetFullPath(path);
-        bool isRootItself = AllowedRoots().Any(r =>
-            string.Equals(Path.GetFullPath(r).TrimEnd(Path.DirectorySeparatorChar),
-                          full.TrimEnd(Path.DirectorySeparatorChar),
-                          StringComparison.OrdinalIgnoreCase));
-        if (!isRootItself && !IsInsideAllowedRoot(full + Path.DirectorySeparatorChar))
-            throw new InvalidOperationException("Refusing to clean a path outside the allow-list: " + full);
+        string full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
+        bool allowed = AllowedLeaves().Any(leaf => string.Equals(
+            Path.GetFullPath(leaf).TrimEnd(Path.DirectorySeparatorChar), full,
+            StringComparison.OrdinalIgnoreCase));
+        if (!allowed)
+            throw new InvalidOperationException(
+                "Refusing to clean a path outside the allow-list: " + full);
         if (!Directory.Exists(full)) return 0;
 
         long before = FolderSize(full);
@@ -115,10 +137,24 @@ public static class CleanupTools
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         void AddChromium(string name, string userData)
         {
-            foreach (var sub in new[] { "Default\\Cache", "Default\\Code Cache", "Default\\GPUCache", "ShaderCache", "GrShaderCache" })
+            if (!Directory.Exists(userData)) return;
+            foreach (var sub in new[] { "ShaderCache", "GrShaderCache" })
             {
                 string p = Path.Combine(userData, sub);
                 if (Directory.Exists(p)) result.Add((name, p));
+            }
+            foreach (string profile in Directory.EnumerateDirectories(userData))
+            {
+                string profileName = Path.GetFileName(profile);
+                if (profileName != "Default"
+                    && !profileName.StartsWith("Profile ",
+                        StringComparison.OrdinalIgnoreCase))
+                    continue;
+                foreach (var sub in new[] { "Cache", "Code Cache", "GPUCache" })
+                {
+                    string p = Path.Combine(profile, sub);
+                    if (Directory.Exists(p)) result.Add((name, p));
+                }
             }
         }
         AddChromium("Chrome", Path.Combine(local, "Google", "Chrome", "User Data"));
