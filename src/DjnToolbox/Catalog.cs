@@ -15,7 +15,7 @@ public partial class MainWindow
         ["dashboard"] = DashboardTools(),
         ["smart"] = SmartTools().Concat(SmartExtraTools()).Concat(SmartMaintenanceTools()).Concat(FocusAndHealthTools()).ToList(),
         ["cleanup"] = CleanupToolsList().Concat(CleanupMaintenanceTools()).Concat(BoostCleanupTools()).Concat(DeepCleanupTools()).ToList(),
-        ["performance"] = PerformanceTools().Concat(MorePerformanceTools()).Concat(PerformanceMaintenanceTools()).Concat(GamingTools()).Concat(PerformancePlusTools()).ToList(),
+        ["performance"] = PerformanceTools().Concat(MorePerformanceTools()).Concat(PerformanceMaintenanceTools()).ToList(),
         ["files"] = FileToolsList().Concat(FilesExtraTools()).Concat(BoostFileTools()).Concat(DeepFileTools()).ToList(),
         ["network"] = NetworkToolsList().Concat(MoreNetworkTools()).Concat(NetworkExtraTools()).Concat(BoostNetworkTools()).Concat(DeepNetworkTools()).ToList(),
         ["security"] = SecurityTools().Concat(MoreSecurityTools()).Concat(SecurityExtraTools()).Concat(BoostSecurityTools()).Concat(DeepSecurityTools()).ToList(),

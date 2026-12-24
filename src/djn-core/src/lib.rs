@@ -12,10 +12,10 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Core version as major*100 + minor*10 + patch (1.4.0 -> 140).
+/// Core version as major*100 + minor*10 + patch (1.5.0 -> 150).
 #[no_mangle]
 pub extern "C" fn djn_core_version() -> i32 {
-    140
+    150
 }
 
 unsafe fn path_from_utf16(ptr: *const u16) -> Option<PathBuf> {
@@ -150,9 +150,7 @@ impl XorShift64Star {
     }
 }
 
-// ---------------------------------------------------------------------------
 // SHA-256 (FIPS 180-4), self-contained.
-// ---------------------------------------------------------------------------
 
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,

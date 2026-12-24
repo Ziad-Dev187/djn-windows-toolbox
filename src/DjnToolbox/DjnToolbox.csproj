@@ -10,7 +10,7 @@
     <AssemblyName>Djn</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RootNamespace>DjnToolbox</RootNamespace>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <Company>Ziad Elbadrashini</Company>
     <Product>Djn</Product>
     <Description>All-in-one bilingual (Arabic/English) Windows toolbox: cleanup, performance, files, network, security and system tools.</Description>
@@ -44,6 +44,11 @@
           Condition="Exists('..\djn-core\target\release\djn_core.dll')"
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Catalog.Gaming.cs" />
+    <Compile Remove="Catalog.PerformancePlus.cs" />
   </ItemGroup>
 
   <ItemGroup>
