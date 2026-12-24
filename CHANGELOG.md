@@ -1,12 +1,27 @@
 # Changelog
 
+## 1.5.0 — 2026-12-24
+
+- App library expanded to 1,000 categorized programs and games.
+- Added reversible Windows tweaks for telemetry, Copilot, widgets,
+  ads, search highlights, file extensions, hidden files, long paths,
+  startup behaviour, and other everyday settings.
+- Added deeper cleanup, file, network, security, and system checks,
+  including large-folder mapping, duplicate detection, registry
+  backup, DNS and download tests, firewall and scheduled-task audits,
+  startup impact, drivers, recent errors, and pending restarts.
+- Added password-protected file encryption, stronger password tools,
+  disk and battery health checks, and more everyday utilities.
+- Tightened update verification, installer checks, cleanup limits,
+  debloat safeguards, crash logging, and version handling.
+
 ## 1.4.0 — 2026-12-12
 
 - Dashboard: live network speed (down/up) and CPU temperature when the
   sensor is available.
 - Focus mode: mute notifications and hide desktop icons, toggle back.
 - Full health report with score and prioritized recommendations.
-- ⏰ Quick alarms and quick notes in Utilities.
+- Quick alarms and quick notes in Utilities.
 - Keyboard shortcuts: Ctrl+F search, Ctrl+1..9 switch sections.
 - Cleanup: unified licence, removed old version numbering from files
   and comments, cleaned up code comments and documentation.

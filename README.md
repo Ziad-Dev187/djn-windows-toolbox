@@ -9,7 +9,7 @@ format, that kind of thing. So this is all of it in one place, in
 Arabic and English, because most tools like this forget Arabic
 exists.
 
-Right now it has 168 tools and a library of 357 programs and games
+Right now it has 226 tools and a library of 1,000 programs and games
 you can install in one click, sorted into categories so you don't
 have to hunt. No ads, no telemetry, no bundled junk.
 
@@ -41,10 +41,15 @@ code-signed with a paid certificate: More info, then Run anyway.
   with undo, privacy toggles.
 - System and drivers: device info, driver lists, scheduled tasks,
   pending reboot checks.
-- The 357-app library, global search with Ctrl+F, and favorites
+- The 1,000-app library, global search with Ctrl+F, and favorites
   you can star and find again fast.
 - Focus mode, a health report with recommendations, quick alarms
   and notes.
+- Reversible Windows tweaks for telemetry, Copilot, widgets, ads,
+  search highlights, file extensions, and other everyday annoyances.
+- Deeper checks for large folders, duplicate files, drivers,
+  scheduled tasks, firewall rules, startup impact, and pending
+  restarts, plus password-protected file encryption.
 
 Everything destructive asks first. Cleanup only touches known
 temp/cache locations. System tools run from an internal allowlist,
@@ -64,8 +69,9 @@ window, in your language.
 
 ## Licence
 
-Source-available under the Djn License: free for personal and
-educational use, commercial use and resale need my written
-permission first. See [LICENSE](LICENSE).
+Source-available under the PolyForm Noncommercial License 1.0.0
+with additional terms: free for personal and educational use,
+commercial use and resale need my written permission first.
+See [LICENSE](LICENSE).
 
 <!-- build -->​‌​‌‌​‌​​‌‌​‌​​‌​‌‌​​​​‌​‌‌​​‌​​​​‌​​​​​​‌​​​‌​‌​‌‌​‌‌​​​‌‌​​​‌​​‌‌​​​​‌​‌‌​​‌​​​‌‌‌​​‌​​‌‌​​​​‌​‌‌‌​​‌‌​‌‌​‌​​​​‌‌​‌​​‌​‌‌​‌‌‌​​‌‌​‌​​‌

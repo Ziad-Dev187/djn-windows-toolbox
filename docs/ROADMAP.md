@@ -35,7 +35,6 @@ tested on a real machine, not before.
   apps, tweaks, restore point, health report, done.
 - Windows Update profiles with the consequences spelled out first.
 - A universal converter for images, video, audio and PDF.
-- Encrypting files and folders with a password, inside the tool.
 
 ## Later
 - A portable edition that runs from USB and leaves no traces.
