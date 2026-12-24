@@ -24,7 +24,7 @@
     <PackageReference Include="System.Management" Version="8.0.0" />
     <!-- Bundled into the single-file EXE: PDF merge, QR codes,
          multi-format archives (RAR/7z/TAR) and screen capture. -->
-    <PackageReference Include="PDFsharp" Version="6.1.1" />
+    <PackageReference Include="PDFsharp" Version="6.5.1" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
