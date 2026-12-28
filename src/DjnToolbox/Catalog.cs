@@ -13,7 +13,7 @@ public partial class MainWindow
     private Dictionary<string, List<ToolItem>> BuildCatalog() => new()
     {
         ["dashboard"] = DashboardTools(),
-        ["smart"] = SmartTools().Concat(PresetTools()).Concat(SmartExtraTools()).Concat(SmartMaintenanceTools()).Concat(FocusAndHealthTools()).ToList(),
+        ["smart"] = SmartTools().Concat(PresetTools()).Concat(AutomationTools()).Concat(SmartExtraTools()).Concat(SmartMaintenanceTools()).Concat(FocusAndHealthTools()).ToList(),
         ["cleanup"] = CleanupToolsList().Concat(CleanupMaintenanceTools()).Concat(BoostCleanupTools()).Concat(DeepCleanupTools()).ToList(),
         ["performance"] = PerformanceTools().Concat(MorePerformanceTools()).Concat(PerformanceMaintenanceTools()).ToList(),
         ["files"] = FileToolsList().Concat(FilesExtraTools()).Concat(BoostFileTools()).Concat(DeepFileTools()).ToList(),

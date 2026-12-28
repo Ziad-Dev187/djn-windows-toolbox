@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using DjnToolbox.Services;
 
 namespace DjnToolbox;
 
@@ -12,6 +13,36 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             ReportCrash(args.ExceptionObject as Exception);
+        if (TryRunSilent(e.Args)) return;
+        new MainWindow().Show();
+    }
+
+    /// <summary>Silent modes never open the window. A profile can only
+    /// name allow-listed actions, so this cannot become a script runner.</summary>
+    private bool TryRunSilent(string[] args)
+    {
+        if (args.Length == 0) return false;
+        try
+        {
+            if (args.Length == 2 && args[0] == "--apply-profile")
+            {
+                var profile = AutomationProfile.Load(args[1]);
+                string result = AutomationProfile.Apply(profile);
+                AutomationProfile.LogSilentResult("apply-profile", result);
+                Shutdown(0);
+                return true;
+            }
+            AutomationProfile.LogSilentResult("unknown-arguments",
+                "Refused unknown command-line arguments.");
+            Shutdown(2);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AutomationProfile.LogSilentResult("silent-error", ex.Message);
+            Shutdown(1);
+            return true;
+        }
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
