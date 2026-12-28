@@ -28,8 +28,10 @@ public static class SelfUpdate
 
     private static bool TryNormalize(string text, out Version version)
     {
+        version = new Version(0, 0, 0);
         string clean = text.Trim().TrimStart('v', 'V');
-        int cut = clean.IndexOfAny(new[] { '-', '+' });
+        if (clean.Contains('-')) return false; // never offer prereleases
+        int cut = clean.IndexOf('+');
         if (cut >= 0) clean = clean[..cut];
         if (Version.TryParse(clean, out var parsed))
         {
@@ -65,7 +67,7 @@ public static class SelfUpdate
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
             string name = asset.GetProperty("name").GetString() ?? "";
-            if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            if (name.Equals("Djn-win-x64.zip", StringComparison.OrdinalIgnoreCase))
             {
                 downloadUrl = asset.GetProperty("browser_download_url").GetString();
                 zipName = name;
@@ -73,7 +75,7 @@ public static class SelfUpdate
             else if (name.Equals("SHA256SUMS", StringComparison.OrdinalIgnoreCase))
                 checksumsUrl = asset.GetProperty("browser_download_url").GetString();
         }
-        if (downloadUrl == null) return null;
+        if (downloadUrl == null || checksumsUrl == null) return null;
         string releaseUrl = root.GetProperty("html_url").GetString() ?? "";
         return new UpdateInfo(version, downloadUrl, releaseUrl, zipName, checksumsUrl);
     }
@@ -94,13 +96,18 @@ public static class SelfUpdate
             if (parts.Length >= 2
                 && parts[1].TrimStart('*').Equals(update.ZipName,
                     StringComparison.OrdinalIgnoreCase))
+            {
+                if (expected != null)
+                    throw new InvalidOperationException(
+                        "SHA256SUMS lists the update package twice.");
                 expected = parts[0];
+            }
         }
         string actual;
         await using (var stream = File.OpenRead(zipPath))
             actual = Convert.ToHexString(
                 await SHA256.HashDataAsync(stream)).ToLowerInvariant();
-        if (expected == null
+        if (expected == null || expected.Length != 64
             || !actual.Equals(expected, StringComparison.OrdinalIgnoreCase))
         {
             try { File.Delete(zipPath); } catch { /* best effort */ }
@@ -114,7 +121,8 @@ public static class SelfUpdate
     /// The caller should close the app right after this returns.</summary>
     public static async Task DownloadAndApplyAsync(UpdateInfo update)
     {
-        string tempDir = Path.Combine(Path.GetTempPath(), "DjnUpdate");
+        string tempDir = Path.Combine(Path.GetTempPath(),
+            "DjnUpdate-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
         string zipPath = Path.Combine(tempDir, "Djn-update.zip");
         using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(15) })
@@ -123,17 +131,33 @@ public static class SelfUpdate
             using var response = await http.GetAsync(update.DownloadUrl,
                 HttpCompletionOption.ResponseHeadersRead);
             response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength > 500L * 1024 * 1024)
+                throw new InvalidOperationException("Update package is too large.");
             await using (var file = File.Create(zipPath))
-                await response.Content.CopyToAsync(file);
-            if (update.ChecksumsUrl != null)
-                await VerifyChecksumAsync(http, update, zipPath);
+            await using (var input = await response.Content.ReadAsStreamAsync())
+            {
+                byte[] buffer = new byte[81920];
+                long total = 0;
+                int read;
+                while ((read = await input.ReadAsync(buffer)) > 0)
+                {
+                    total += read;
+                    if (total > 500L * 1024 * 1024)
+                        throw new InvalidOperationException(
+                            "Update package is too large.");
+                    await file.WriteAsync(buffer.AsMemory(0, read));
+                }
+            }
+            await VerifyChecksumAsync(http, update, zipPath);
         }
         string extractDir = Path.Combine(tempDir, "extracted");
         if (Directory.Exists(extractDir)) Directory.Delete(extractDir, recursive: true);
         FileTools.ExtractZipManaged(zipPath, extractDir);
-        if (!File.Exists(Path.Combine(extractDir, "Djn.exe")))
+        if (!File.Exists(Path.Combine(extractDir, "Djn.exe"))
+            || new FileInfo(Path.Combine(extractDir, "Djn.exe")).Length == 0
+            || !File.Exists(Path.Combine(extractDir, "djn_core.dll")))
             throw new InvalidOperationException(
-                "Update package is invalid (Djn.exe missing). Nothing was changed.");
+                "Update package is invalid (Djn.exe or djn_core.dll missing). Nothing was changed.");
 
         string currentExe = Environment.ProcessPath
             ?? throw new InvalidOperationException("Cannot locate current executable.");
@@ -152,32 +176,53 @@ public static class SelfUpdate
                     "from the release page and replace Djn.exe by hand. " +
                     "Nothing was changed.");
         string scriptPath = Path.Combine(tempDir, "update.cmd");
-        // Retry while the old exe is still locked, keep the previous exe
-        // as Djn.exe.bak, and restore it if the swap never succeeds so
-        // the user is never left with a half-copied program.
+        string logPath = Path.Combine(tempDir, "update.log");
+        string stagedExe = currentExe + ".new";
+        string stagedDll = currentDll + ".new";
+        string backupExe = currentExe + ".bak";
+        string backupDll = currentDll + ".bak";
+        // Stage beside the install first, verify the backup was really
+        // made, then move into place. Any failure restores the backup
+        // and leaves a log instead of silently launching a broken mix.
         string script = string.Join("\r\n",
             "@echo off",
             "setlocal DisableDelayedExpansion",
-            $"copy /y \"{currentExe}\" \"{currentExe}.bak\" >nul 2>&1",
+            $"echo Djn update started > \"{logPath}\"",
+            $"copy /y \"{newExe}\" \"{stagedExe}\" >> \"{logPath}\" 2>&1",
+            "if errorlevel 1 goto fail",
+            $"copy /y \"{newDll}\" \"{stagedDll}\" >> \"{logPath}\" 2>&1",
+            "if errorlevel 1 goto fail",
+            $"copy /y \"{currentExe}\" \"{backupExe}\" >> \"{logPath}\" 2>&1",
+            "if errorlevel 1 goto fail",
+            $"if exist \"{currentDll}\" copy /y \"{currentDll}\" \"{backupDll}\" >> \"{logPath}\" 2>&1",
             "set /a tries=0",
             ":wait",
             "timeout /t 1 /nobreak >nul",
-            $"copy /y \"{newExe}\" \"{currentExe}\" >nul 2>&1",
-            "if not errorlevel 1 goto swapped",
+            $"move /y \"{stagedExe}\" \"{currentExe}\" >> \"{logPath}\" 2>&1",
+            "if not errorlevel 1 goto dll",
             "set /a tries+=1",
             "if %tries% lss 30 goto wait",
-            $"copy /y \"{currentExe}.bak\" \"{currentExe}\" >nul 2>&1",
+            "goto restore",
+            ":dll",
+            $"move /y \"{stagedDll}\" \"{currentDll}\" >> \"{logPath}\" 2>&1",
+            "if not errorlevel 1 goto launch",
+            ":restore",
+            $"echo Update failed, restoring backup >> \"{logPath}\"",
+            $"copy /y \"{backupExe}\" \"{currentExe}\" >> \"{logPath}\" 2>&1",
+            $"if exist \"{backupDll}\" copy /y \"{backupDll}\" \"{currentDll}\" >> \"{logPath}\" 2>&1",
             "goto launch",
-            ":swapped",
-            $"if exist \"{newDll}\" copy /y \"{newDll}\" \"{currentDll}\" >nul 2>&1",
+            ":fail",
+            $"echo Update staging failed >> \"{logPath}\"",
             ":launch",
             $"start \"\" \"{currentExe}\"",
             "del \"%~f0\"");
         await File.WriteAllTextAsync(scriptPath, script);
-        Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{scriptPath}\"")
+        string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+        Process.Start(new ProcessStartInfo(cmd, $"/c \"{scriptPath}\"")
         {
             UseShellExecute = false,
-            CreateNoWindow = true
+            CreateNoWindow = true,
+            WorkingDirectory = Environment.SystemDirectory
         });
     }
 }

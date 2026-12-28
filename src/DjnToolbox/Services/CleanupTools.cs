@@ -24,10 +24,10 @@ public static class CleanupTools
                 Environment.SpecialFolder.UserProfile);
             string windowsTemp = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp");
-            bool sane = temp.StartsWith(
-                    profile.TrimEnd(Path.DirectorySeparatorChar)
-                        + Path.DirectorySeparatorChar,
-                    StringComparison.OrdinalIgnoreCase)
+            string localTemp = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Temp");
+            bool sane = temp.Equals(localTemp, StringComparison.OrdinalIgnoreCase)
                 || temp.Equals(windowsTemp, StringComparison.OrdinalIgnoreCase);
             return sane ? temp : Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

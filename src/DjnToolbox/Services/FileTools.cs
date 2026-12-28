@@ -233,23 +233,56 @@ public static class FileTools
         return dest;
     }
 
-    /// <summary>Extract a zip with the bundled managed engine (no native
-    /// compression DLL, which some stripped Windows installs lack).</summary>
-    public static void ExtractZipManaged(string zipPath, string destination)
+    /// <summary>Extract an archive with the bundled managed engine (no
+    /// native compression DLL, which some stripped Windows installs
+    /// lack). Entries are bounded, zip-slip is refused, existing
+    /// reparse points in the destination are never followed, and
+    /// existing files are only overwritten when explicitly allowed.</summary>
+    public static int ExtractZipManaged(string zipPath, string destination,
+        bool overwrite = true)
     {
         Directory.CreateDirectory(destination);
         string destFull = Path.GetFullPath(destination)
             .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         using var archive = ArchiveFactory.OpenArchive(zipPath);
-        foreach (var entry in archive.Entries.Where(e => !e.IsDirectory))
+        var entries = archive.Entries.Where(e => !e.IsDirectory).ToList();
+        if (entries.Count > 100_000
+            || entries.Sum(e => Math.Max(0, e.Size)) > 20L * 1024 * 1024 * 1024)
+            throw new InvalidOperationException(
+                "Archive is too large to extract safely.");
+        int count = 0;
+        foreach (var entry in entries)
         {
             string target = Path.GetFullPath(
                 Path.Combine(destination, entry.Key ?? string.Empty));
             if (!target.StartsWith(destFull, StringComparison.OrdinalIgnoreCase))
                 continue; // zip-slip guard
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            entry.WriteToFile(target, new ExtractionOptions { Overwrite = true });
+            string parent = Path.GetDirectoryName(target)!;
+            string current = destFull.TrimEnd(Path.DirectorySeparatorChar);
+            foreach (string part in Path.GetRelativePath(current, parent)
+                         .Split(Path.DirectorySeparatorChar,
+                             StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (part == ".") continue;
+                current = Path.Combine(current, part);
+                if (File.Exists(current) || Directory.Exists(current))
+                {
+                    if ((File.GetAttributes(current)
+                            & FileAttributes.ReparsePoint) != 0)
+                        throw new InvalidOperationException(
+                            "Extraction destination contains a link: " + current);
+                }
+                else Directory.CreateDirectory(current);
+            }
+            if ((File.Exists(target) || Directory.Exists(target))
+                && (File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException(
+                    "Extraction target is a link: " + target);
+            entry.WriteToFile(target,
+                new ExtractionOptions { Overwrite = overwrite });
+            count++;
         }
+        return count;
     }
 
     public static List<string> EmptyFolders(string folder)

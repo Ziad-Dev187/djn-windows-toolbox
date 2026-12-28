@@ -49,28 +49,35 @@ public partial class MainWindow
     private List<ToolItem> BoostFileTools() => new()
     {
         Tool("🔐 تشفير ملف بكلمة سر", "🔐 Encrypt file with password",
-            "تشفير AES-256 حقيقي لأي ملف", "Real AES-256 encryption for any file",
+            "تشفير AES-256-GCM موثّق لأي ملف", "Authenticated AES-256-GCM encryption",
             async () =>
             {
                 string? file = PickFile("اختر ملف للتشفير", "Pick a file to encrypt");
                 if (file == null) return L.Cancelled;
+                string outFile = file + ".djnenc";
+                if (File.Exists(outFile)
+                    && !Confirm("الملف المشفر موجود. الكتابة فوقه؟",
+                                "Encrypted file exists. Overwrite it?"))
+                    return L.Cancelled;
                 string? password = AskPassword("كلمة السر:", "Password:");
                 if (string.IsNullOrEmpty(password)) return L.Cancelled;
                 return await Task.Run(() =>
                 {
                     byte[] data = File.ReadAllBytes(file);
                     byte[] salt = RandomNumberGenerator.GetBytes(16);
+                    byte[] nonce = RandomNumberGenerator.GetBytes(12);
                     byte[] key = Rfc2898DeriveBytes.Pbkdf2(password, salt,
                         200_000, HashAlgorithmName.SHA256, 32);
-                    using var aes = Aes.Create();
-                    aes.Key = key; aes.GenerateIV();
+                    byte[] cipher = new byte[data.Length];
+                    byte[] tag = new byte[16];
+                    using (var aes = new AesGcm(key, tag.Length))
+                        aes.Encrypt(nonce, data, cipher, tag);
                     using var ms = new MemoryStream();
-                    ms.Write(salt); ms.Write(aes.IV);
-                    using (var cs = new CryptoStream(ms,
-                               aes.CreateEncryptor(), CryptoStreamMode.Write))
-                        cs.Write(data, 0, data.Length);
-                    string outFile = file + ".djnenc";
-                    File.WriteAllBytes(outFile, ms.ToArray());
+                    ms.Write("DJNENC2"u8);
+                    ms.Write(salt); ms.Write(nonce); ms.Write(tag); ms.Write(cipher);
+                    string temp = outFile + ".tmp-" + Guid.NewGuid().ToString("N");
+                    File.WriteAllBytes(temp, ms.ToArray());
+                    File.Move(temp, outFile, overwrite: true);
                     return L.T($"🔐 اتشفر: {Path.GetFileName(outFile)}",
                                $"🔐 Encrypted: {Path.GetFileName(outFile)}");
                 });
@@ -82,25 +89,51 @@ public partial class MainWindow
                 string? file = PickFile("اختر ملف .djnenc", "Pick a .djnenc file",
                     "Djn encrypted|*.djnenc");
                 if (file == null) return L.Cancelled;
+                string outFile = file.EndsWith(".djnenc",
+                    StringComparison.OrdinalIgnoreCase) ? file[..^7] : file + ".out";
+                if (File.Exists(outFile)
+                    && !Confirm("الملف الأصلي موجود. الكتابة فوقه؟",
+                                "Output file exists. Overwrite it?"))
+                    return L.Cancelled;
                 string? password = AskPassword("كلمة السر:", "Password:");
                 if (string.IsNullOrEmpty(password)) return L.Cancelled;
                 return await Task.Run(() =>
                 {
                     byte[] all = File.ReadAllBytes(file);
-                    byte[] salt = all[..16], iv = all[16..32];
-                    byte[] key = Rfc2898DeriveBytes.Pbkdf2(password, salt,
-                        200_000, HashAlgorithmName.SHA256, 32);
-                    using var aes = Aes.Create();
-                    aes.Key = key; aes.IV = iv;
                     try
                     {
-                        using var ms = new MemoryStream();
-                        using (var cs = new CryptoStream(
-                                   new MemoryStream(all, 32, all.Length - 32),
-                                   aes.CreateDecryptor(), CryptoStreamMode.Read))
-                            cs.CopyTo(ms);
-                        string outFile = file[..^7];
-                        File.WriteAllBytes(outFile, ms.ToArray());
+                        byte[] plain;
+                        if (all.Length >= 7 && all.AsSpan(0, 7).SequenceEqual("DJNENC2"u8))
+                        {
+                            if (all.Length < 7 + 16 + 12 + 16)
+                                throw new CryptographicException();
+                            byte[] salt = all[7..23], nonce = all[23..35],
+                                tag = all[35..51], cipher = all[51..];
+                            byte[] key = Rfc2898DeriveBytes.Pbkdf2(password, salt,
+                                200_000, HashAlgorithmName.SHA256, 32);
+                            plain = new byte[cipher.Length];
+                            using var aes = new AesGcm(key, tag.Length);
+                            aes.Decrypt(nonce, cipher, tag, plain);
+                        }
+                        else
+                        {
+                            // Legacy v1 format: salt + IV + AES-CBC.
+                            if (all.Length < 48) throw new CryptographicException();
+                            byte[] salt = all[..16], iv = all[16..32];
+                            byte[] key = Rfc2898DeriveBytes.Pbkdf2(password, salt,
+                                200_000, HashAlgorithmName.SHA256, 32);
+                            using var aes = Aes.Create();
+                            aes.Key = key; aes.IV = iv;
+                            using var ms = new MemoryStream();
+                            using (var cs = new CryptoStream(
+                                       new MemoryStream(all, 32, all.Length - 32),
+                                       aes.CreateDecryptor(), CryptoStreamMode.Read))
+                                cs.CopyTo(ms);
+                            plain = ms.ToArray();
+                        }
+                        string temp = outFile + ".tmp-" + Guid.NewGuid().ToString("N");
+                        File.WriteAllBytes(temp, plain);
+                        File.Move(temp, outFile, overwrite: true);
                         return L.T($"🔓 اتفك: {Path.GetFileName(outFile)}",
                                    $"🔓 Decrypted: {Path.GetFileName(outFile)}");
                     }

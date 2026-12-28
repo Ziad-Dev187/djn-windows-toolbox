@@ -148,23 +148,7 @@ public partial class MainWindow
                 if (dest == null) return null;
                 Log(L.Working);
                 int extracted = await Task.Run(() =>
-                {
-                    string destFull = Path.GetFullPath(dest)
-                        .TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                    int count = 0;
-                    using var arc = ArchiveFactory.OpenArchive(archive);
-                    foreach (var entry in arc.Entries.Where(e => !e.IsDirectory))
-                    {
-                        // Zip-slip guard: never write outside the chosen folder.
-                        string target = Path.GetFullPath(Path.Combine(dest, entry.Key ?? string.Empty));
-                        if (!target.StartsWith(destFull, StringComparison.OrdinalIgnoreCase))
-                            continue;
-                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                        entry.WriteToFile(target, new ExtractionOptions { Overwrite = false });
-                        count++;
-                    }
-                    return count;
-                });
+                    FileTools.ExtractZipManaged(archive, dest, overwrite: false));
                 return L.T($"✅ اتفك {extracted} ملف في {dest}",
                            $"✅ Extracted {extracted} files to {dest}");
             }),

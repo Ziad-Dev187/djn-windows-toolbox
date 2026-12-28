@@ -44,7 +44,6 @@ public static class ProcessRunner
         {
             Environment.SystemDirectory,
             Path.Combine(windows, "SysWOW64"),
-            windows,
             Path.Combine(programFiles, "Windows Defender"),
             Path.Combine(programFiles, "NVIDIA Corporation")
         };
@@ -52,6 +51,10 @@ public static class ProcessRunner
 
     private static bool IsInAllowedDir(string fullPath)
     {
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if (string.Equals(Path.GetDirectoryName(fullPath), windows,
+                StringComparison.OrdinalIgnoreCase))
+            return true;
         foreach (string dir in AllowedDirs())
         {
             string prefix = Path.GetFullPath(dir)
