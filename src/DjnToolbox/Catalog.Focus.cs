@@ -2,6 +2,7 @@ using System.Windows;
 using System.Diagnostics;
 using System.IO;
 using System.Management;
+using System.Runtime.InteropServices;
 using DjnToolbox.Services;
 using Microsoft.Win32;
 
@@ -200,16 +201,26 @@ public partial class MainWindow
             }),
     };
 
+    [DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(int eventId, uint flags,
+        IntPtr item1, IntPtr item2);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg,
+        IntPtr wParam, string lParam, uint flags, uint timeout,
+        out IntPtr result);
+
     private static async Task RefreshDesktopAsync()
     {
-        // Ask Explorer to refresh desktop icons without restarting it.
         await Task.Run(() =>
         {
             try
             {
-                using var key = Registry.CurrentUser.OpenSubKey(
-                    @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
-                _ = key?.GetValue("HideIcons");
+                // SHCNE_ASSOCCHANGED + WM_SETTINGCHANGE ask Explorer to
+                // repaint desktop icons without restarting it.
+                SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+                SendMessageTimeout(new IntPtr(0xffff), 0x001A, IntPtr.Zero,
+                    "ShellState", 0x0002, 1000, out _);
             }
             catch { }
         });

@@ -46,6 +46,7 @@ public sealed record ToolItem(
     string DescAr, string DescEn,
     Func<Task<string?>> Action)
 {
+    public string Section { get; init; } = "";
     public string Title => L.T(TitleAr, TitleEn);
     public string Desc => L.T(DescAr, DescEn);
 }

@@ -37,6 +37,8 @@ public partial class MainWindow : Window
     private long _lastBytesSent;
     private DateTime _lastNetSample = DateTime.MinValue;
     private double? _cpuTempC;
+    private string? _availableUpdateVersion;
+    private bool _operationRunning;
     private DateTime _cpuTempAt = DateTime.MinValue;
 
     public MainWindow()
@@ -55,9 +57,18 @@ public partial class MainWindow : Window
                 SearchBox.SelectAll();
                 e.Handled = true;
             }
-            else if (e.Key >= Key.D1 && e.Key <= Key.D9)
+            else if ((e.Key >= Key.D1 && e.Key <= Key.D9)
+                     || (e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9)
+                     || e.Key == Key.D0 || e.Key == Key.NumPad0
+                     || e.Key == Key.OemMinus)
             {
-                int index = e.Key - Key.D1;
+                int index = e.Key switch
+                {
+                    >= Key.D1 and <= Key.D9 => e.Key - Key.D1,
+                    >= Key.NumPad1 and <= Key.NumPad9 => e.Key - Key.NumPad1,
+                    Key.D0 or Key.NumPad0 => 9,
+                    _ => 10
+                };
                 if (index < Sections.Length)
                 {
                     ShowSection(Sections[index].Key);
@@ -84,6 +95,7 @@ public partial class MainWindow : Window
                 if (update != null)
                     Dispatcher.Invoke(() =>
                     {
+                        _availableUpdateVersion = update.Version;
                         UpdateButton.Content = L.T(
                             $"🔔 تحديث متاح v{update.Version}",
                             $"🔔 Update v{update.Version}");
@@ -143,9 +155,10 @@ public partial class MainWindow : Window
         SubtitleText.Text = L.AppSubtitle;
         AdminBadge.Text = SystemInfo.IsAdministrator() ? L.AdminYes : L.AdminNo;
         LangButton.Content = L.IsArabic ? "English" : "العربية";
-        if (UpdateButton.Content == null
-            || !UpdateButton.Content.ToString()!.Contains("🔔"))
-            UpdateButton.Content = L.T("⬆️ فحص التحديثات", "⬆️ Check updates");
+        UpdateButton.Content = _availableUpdateVersion == null
+            ? L.T("⬆️ فحص التحديثات", "⬆️ Check updates")
+            : L.T($"🔔 تحديث متاح v{_availableUpdateVersion}",
+                  $"🔔 Update v{_availableUpdateVersion}");
         SearchBox.ToolTip = L.T("ابحث في كل الأدوات...", "Search all tools...");
         OutputTitle.Text = L.Output;
         CopyOutputButton.Content = L.Copy;
@@ -153,10 +166,15 @@ public partial class MainWindow : Window
         CpuLabel.Text = L.T("المعالج CPU", "CPU");
         RamLabel.Text = L.T("الذاكرة RAM", "Memory (RAM)");
         DiskLabel.Text = L.T("قرص النظام", "System drive");
+        NetLabel.Text = L.T("الشبكة والحرارة", "Network & temperature");
+        BatteryLabel.Text = L.T("البطارية", "Battery");
+        OutputBox.FlowDirection = FlowDirection;
     }
 
     private async void UpdateButton_Click(object sender, RoutedEventArgs e)
     {
+        if (_operationRunning) return;
+        _operationRunning = true;
         UpdateButton.IsEnabled = false;
         BeginOperation(L.T("⬆️ تحديث دجن", "⬆️ Update Djn"));
         try
@@ -168,6 +186,7 @@ public partial class MainWindow : Window
         finally
         {
             EndOperation();
+            _operationRunning = false;
             UpdateButton.IsEnabled = true;
         }
     }
@@ -244,8 +263,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowSection(string key)
+    private void ShowSection(string key, bool clearSearch = true)
     {
+        if (clearSearch && SearchBox.Text.Length > 0)
+        {
+            SearchBox.Text = "";
+            // TextChanged already rebuilt this section.
+            if (_currentSection == key) return;
+        }
         _currentSection = key;
         HighlightNav();
         var section = Sections.First(s => s.Key == key);
@@ -262,7 +287,7 @@ public partial class MainWindow : Window
         if (key == "favorites")
         {
             var favTools = catalog.Values.SelectMany(v => v)
-                .Where(tool => _favorites.Contains(tool.TitleEn)).ToList();
+                .Where(tool => _favorites.Contains(FavoriteKey(tool)) || _favorites.Contains(tool.TitleEn)).ToList();
             if (favTools.Count == 0)
                 Log(L.T("⭐ لسه مفيش مفضلة. دوس النجمة على أي أداة عشان تثبتها هنا.",
                         "⭐ No favorites yet. Tap the star on any tool to pin it here."));
@@ -280,7 +305,7 @@ public partial class MainWindow : Window
         string query = SearchBox.Text.Trim();
         if (query.Length == 0)
         {
-            ShowSection(_currentSection);
+            ShowSection(_currentSection, clearSearch: false);
             return;
         }
         var catalog = BuildCatalog();
@@ -296,6 +321,9 @@ public partial class MainWindow : Window
         foreach (var tool in matches)
             ToolsPanel.Children.Add(MakeToolCard(tool));
     }
+
+    private static string FavoriteKey(ToolItem tool) =>
+        tool.Section + "|" + tool.TitleEn;
 
     private UIElement MakeToolCard(ToolItem tool)
     {
@@ -325,11 +353,12 @@ public partial class MainWindow : Window
             Margin = new Thickness(5),
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Top,
-            Padding = new Thickness(14, 11, 14, 11)
+            Padding = new Thickness(14, 11, 48, 11)
         };
         var star = new Button
         {
-            Content = _favorites.Contains(tool.TitleEn) ? "⭐" : "☆",
+            Content = _favorites.Contains(FavoriteKey(tool))
+                || _favorites.Contains(tool.TitleEn) ? "⭐" : "☆",
             Width = 34,
             Height = 30,
             FontSize = 14,
@@ -340,13 +369,25 @@ public partial class MainWindow : Window
         };
         star.Click += (_, _) =>
         {
-            if (!_favorites.Remove(tool.TitleEn)) _favorites.Add(tool.TitleEn);
+            string key = FavoriteKey(tool);
+            bool wasFavorite = _favorites.Contains(key)
+                || _favorites.Contains(tool.TitleEn);
+            _favorites.Remove(key);
+            _favorites.Remove(tool.TitleEn);
+            if (!wasFavorite) _favorites.Add(key);
             SaveSettings();
-            star.Content = _favorites.Contains(tool.TitleEn) ? "⭐" : "☆";
+            star.Content = wasFavorite ? "☆" : "⭐";
             if (_currentSection == "favorites") ShowSection("favorites");
         };
         btn.Click += async (_, _) =>
         {
+            if (_operationRunning)
+            {
+                Log(L.T("⏳ فيه عملية شغالة. استنى تخلص الأول.",
+                        "⏳ Another operation is running. Wait for it to finish."));
+                return;
+            }
+            _operationRunning = true;
             btn.IsEnabled = false;
             BeginOperation(tool.Title);
             try
@@ -361,6 +402,7 @@ public partial class MainWindow : Window
             finally
             {
                 EndOperation();
+                _operationRunning = false;
                 btn.IsEnabled = true;
             }
         };
@@ -537,8 +579,11 @@ public partial class MainWindow : Window
     private void ClearOutput_Click(object sender, RoutedEventArgs e) => OutputBox.Clear();
 
     public bool Confirm(string arabic, string english) =>
-        MessageBox.Show(L.T(arabic, english), L.ConfirmTitle,
-            MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+        MessageBox.Show(this, L.T(arabic, english), L.ConfirmTitle,
+            MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No,
+            L.IsArabic ? MessageBoxOptions.RtlReading : MessageBoxOptions.None)
+        == MessageBoxResult.Yes;
 
     public bool RequireAdmin()
     {
@@ -572,7 +617,21 @@ public partial class MainWindow : Window
 
     public string? AskText(string arabic, string english, string defaultValue = "")
     {
-        var input = new TextBox { Text = defaultValue, Margin = new Thickness(0, 0, 0, 12), MinWidth = 340 };
+        bool multiline = arabic.Contains("ملاحظة") || arabic.Contains("نص")
+            || english.Contains("note", StringComparison.OrdinalIgnoreCase)
+            || english.Contains("text", StringComparison.OrdinalIgnoreCase)
+            || english.Contains("JSON", StringComparison.OrdinalIgnoreCase)
+            || english.Contains("regex", StringComparison.OrdinalIgnoreCase);
+        var input = new TextBox
+        {
+            Text = defaultValue, Margin = new Thickness(0, 0, 0, 12),
+            MinWidth = multiline ? 520 : 340,
+            MinHeight = multiline ? 160 : 0,
+            AcceptsReturn = multiline,
+            TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            VerticalScrollBarVisibility = multiline
+                ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled
+        };
         var ok = new Button { Content = L.T("تمام", "OK"), IsDefault = true, MinWidth = 80, Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new Button { Content = L.T("إلغاء", "Cancel"), IsCancel = true, MinWidth = 80 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -600,8 +659,7 @@ public partial class MainWindow : Window
             FlowDirection = FlowDirection
         };
         ok.Click += (_, _) => dialog.DialogResult = true;
-        input.Focus();
-        input.SelectAll();
+        dialog.Loaded += (_, _) => { input.Focus(); input.SelectAll(); };
         return dialog.ShowDialog() == true ? input.Text.Trim() : null;
     }
 
@@ -636,7 +694,7 @@ public partial class MainWindow : Window
             FlowDirection = FlowDirection
         };
         ok.Click += (_, _) => dialog.DialogResult = true;
-        input.Focus();
+        dialog.Loaded += (_, _) => input.Focus();
         return dialog.ShowDialog() == true ? input.Password : null;
     }
 
@@ -650,7 +708,7 @@ public partial class MainWindow : Window
             "🎮" or "⛏️" or "📱" or "🔥" => L.T("🎮 ألعاب ومحاكيات", "🎮 Games & emulators"),
             "💻" or "🐙" or "🐍" or "☕" or "🦀" or "🐹" or "🟢" or "🐳" or "📮"
                 or "🗄️" or "🐬" or "🐘" or "🍃" or "🦁" or "⌨️" or "⚡"
-                or "🦕" or "💎" or "🦋" or "☸️" or "🏗️" or "📦" or "🔀" or "🐢"
+                or "🦕" or "💎" or "🦋" or "☸️" or "🏗️" or "🔀" or "🐢"
                 or "🦈" or "🔧" or "🟣" or "🦉" or "💧" or "🎯" or "🐦" or "🔢"
                 or "🧮" or "📊" or "📝" => L.T("💻 تطوير وبرمجة", "💻 Development"),
             "🎬" or "🎵" or "🎥" or "🎙️" or "🎞️" or "🎨" or "🧊" or "✏️" or "📸"
@@ -668,17 +726,18 @@ public partial class MainWindow : Window
             "💰" or "₿" or "📈" => L.T("💰 مالية وكريبتو", "💰 Finance & crypto"),
             "🏠" or "🖨️" or "🗿" or "🌌" or "🌍" or "🗺️" or "📐"
                 => L.T("🧊 ثلاثي الأبعاد وعلوم", "🧊 3D & science"),
+            "📦" => L.T("📦 برامج أخرى", "📦 Other apps"),
             _ => L.T("🧰 أدوات ونظام", "🧰 Tools & system")
         };
     }
 
     /// <summary>App library dialog: categories on the side, search on top,
     /// multi-select preserved across category/search changes.</summary>
-    public int[] PickCategorizedApps(IReadOnlyList<string> items)
+    public int[] PickCategorizedApps(IReadOnlyList<(string Name, string Id)> items)
     {
         var selected = new HashSet<int>();
         string allLabel = L.T($"📚 الكل ({items.Count})", $"📚 All ({items.Count})");
-        var categories = items.Select(AppCategory)
+        var categories = items.Select(a => AppCategory(a.Name))
             .GroupBy(c => c).OrderByDescending(g => g.Count())
             .Select(g => (Name: g.Key, Count: g.Count())).ToList();
 
@@ -718,10 +777,14 @@ public partial class MainWindow : Window
             list.Items.Clear();
             for (int i = 0; i < items.Count; i++)
             {
-                if (category.Length > 0 && AppCategory(items[i]) != category) continue;
+                if (category.Length > 0 && AppCategory(items[i].Name) != category) continue;
                 if (filter.Length > 0
-                    && !items[i].Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
-                var item = new ListBoxItem { Content = items[i], Tag = i };
+                    && !items[i].Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                    && !items[i].Id.Contains(filter, StringComparison.OrdinalIgnoreCase)) continue;
+                var item = new ListBoxItem
+                {
+                    Content = $"{items[i].Name}  ·  {items[i].Id}", Tag = i
+                };
                 list.Items.Add(item);
                 if (selected.Contains(i)) list.SelectedItems.Add(item);
             }
@@ -788,7 +851,7 @@ public partial class MainWindow : Window
             FlowDirection = FlowDirection
         };
         ok.Click += (_, _) => dialog.DialogResult = true;
-        search.Focus();
+        dialog.Loaded += (_, _) => search.Focus();
         if (dialog.ShowDialog() != true) return Array.Empty<int>();
         return selected.OrderBy(i => i).ToArray();
     }
@@ -838,7 +901,7 @@ public partial class MainWindow : Window
         Refresh("");
         search.TextChanged += (_, _) => Refresh(search.Text.Trim());
 
-        var ok = new Button { Content = L.T(okArabic ?? "تثبيت المختار", okEnglish ?? "Install selected"), IsDefault = true, MinWidth = 130, Margin = new Thickness(0, 0, 8, 0) };
+        var ok = new Button { Content = L.T(okArabic ?? "تأكيد الاختيار", okEnglish ?? "Confirm selection"), IsDefault = true, MinWidth = 130, Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new Button { Content = L.T("إلغاء", "Cancel"), IsCancel = true, MinWidth = 90 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(ok);
@@ -868,8 +931,7 @@ public partial class MainWindow : Window
             FlowDirection = FlowDirection
         };
         ok.Click += (_, _) => dialog.DialogResult = true;
-        list.MouseDoubleClick += (_, _) => dialog.DialogResult = true;
-        search.Focus();
+        dialog.Loaded += (_, _) => search.Focus();
         if (dialog.ShowDialog() != true) return Array.Empty<int>();
         return selected.OrderBy(i => i).ToArray();
     }
@@ -900,7 +962,8 @@ public partial class MainWindow : Window
         }
         Refresh("");
         search.TextChanged += (_, _) => Refresh(search.Text.Trim());
-        var ok = new Button { Content = L.T("اختيار", "Select"), IsDefault = true, MinWidth = 110, Margin = new Thickness(0, 0, 8, 0) };
+        var ok = new Button { Content = L.T("اختيار", "Select"), IsDefault = true, IsEnabled = false, MinWidth = 110, Margin = new Thickness(0, 0, 8, 0) };
+        list.SelectionChanged += (_, _) => ok.IsEnabled = list.SelectedItem != null;
         var cancel = new Button { Content = L.T("إلغاء", "Cancel"), IsCancel = true, MinWidth = 90 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(ok);
@@ -937,7 +1000,7 @@ public partial class MainWindow : Window
         {
             if (list.SelectedItem != null) dialog.DialogResult = true;
         };
-        search.Focus();
+        dialog.Loaded += (_, _) => search.Focus();
         if (dialog.ShowDialog() != true) return -1;
         return (int)((ListBoxItem)list.SelectedItem).Tag;
     }

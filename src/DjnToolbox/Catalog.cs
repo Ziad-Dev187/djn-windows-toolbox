@@ -10,7 +10,9 @@ namespace DjnToolbox;
 /// </summary>
 public partial class MainWindow
 {
-    private Dictionary<string, List<ToolItem>> BuildCatalog() => new()
+    private Dictionary<string, List<ToolItem>> BuildCatalog()
+    {
+        var catalog = new Dictionary<string, List<ToolItem>>
     {
         ["dashboard"] = DashboardTools(),
         ["smart"] = SmartTools().Concat(PresetTools()).Concat(AutomationTools()).Concat(WizardTools()).Concat(SmartExtraTools()).Concat(SmartMaintenanceTools()).Concat(FocusAndHealthTools()).ToList(),
@@ -22,7 +24,12 @@ public partial class MainWindow
         ["system"] = SystemTools().Concat(DriverRestoreTools()).Concat(MoreSystemTools()).Concat(SystemExtraTools()).Concat(TweaksTools()).Concat(BoostSystemTools()).Concat(DeepSystemTools()).ToList(),
         ["software"] = SoftwareTools().Concat(SelectiveUpdateTools()).Concat(DeepUninstallTools()).ToList(),
         ["utilities"] = UtilityTools().Concat(TrayTools()).Concat(MoreUtilityTools()).Concat(UtilitiesExtraTools()).Concat(UtilitiesFocusTools()).Concat(BoostUtilityTools()).Concat(DeepUtilityTools()).ToList()
-    };
+        };
+        foreach (var (section, tools) in catalog)
+            for (int i = 0; i < tools.Count; i++)
+                tools[i] = tools[i] with { Section = section };
+        return catalog;
+    }
 
     private static ToolItem Tool(string ar, string en, string descAr, string descEn,
         Func<Task<string?>> action) => new(ar, en, descAr, descEn, action);
@@ -276,10 +283,16 @@ public partial class MainWindow
                 };
                 if (pick == 2)
                 {
-                    string output = await ProcessRunner.RunCaptureAsync(
-                        "powercfg.exe",
-                        new[] { "/duplicatescheme",
-                                "e9a42b02-d5df-448d-aa00-03f14749eb61" });
+                    string list = await ProcessRunner.RunCaptureAsync(
+                        "powercfg.exe", new[] { "/list" });
+                    var existing = System.Text.RegularExpressions.Regex.Match(list,
+                        @"([0-9a-fA-F-]{36})\s+\(Ultimate Performance\)");
+                    if (existing.Success) guid = existing.Groups[1].Value;
+                    string output = guid.Length > 0 ? guid
+                        : await ProcessRunner.RunCaptureAsync(
+                            "powercfg.exe",
+                            new[] { "/duplicatescheme",
+                                    "e9a42b02-d5df-448d-aa00-03f14749eb61" });
                     var match = System.Text.RegularExpressions.Regex.Match(output,
                         "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
                     if (!match.Success)

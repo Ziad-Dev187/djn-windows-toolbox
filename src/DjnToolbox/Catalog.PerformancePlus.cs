@@ -207,7 +207,7 @@ public partial class MainWindow
                 bool ok = await RunChecked("netsh.exe", new[]
                 {
                     "interface", "tcp", "set", "global",
-                    tune ? "autotuninglevel=normal" : "autotuninglevel=normal",
+                    tune ? "autotuninglevel=experimental" : "autotuninglevel=normal",
                     tune ? "ecncapability=enabled" : "ecncapability=disabled",
                     tune ? "rss=enabled" : "rss=enabled",
                     tune ? "rsc=enabled" : "rsc=disabled",

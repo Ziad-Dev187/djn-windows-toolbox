@@ -1021,7 +1021,7 @@ public partial class MainWindow
                     ("📦 Oh Hai Browser", "LucasReade.OhHaiBrowser", null),
                     ("📦 Elite Dangerous Market Connector", "EDCD.EliteDangerousMarketConnector", null),
                     ("📦 tcmd", "JPSoft.tcmd", null),
-                    ("📦 Loom", "Loomd.Loom", null),
+                    ("📦 Loom (Loomd)", "Loomd.Loom", null),
                     ("📦 Monghoul", "Monghoul.Monghoul", null),
                     ("📦 Get Hardware Info", "nvluan3.GetHardwareInfo", null),
                     ("📦 Key Prank", "hakjav.KeyPrank", null),
@@ -1037,7 +1037,7 @@ public partial class MainWindow
                     ("📦 Command Code Go Manager", "learningdog1.CommandCodeGoManager", null),
                     ("📦 anyvm", "anyvm-org.anyvm", null),
                     ("📦 Step Mania", "StepMania.StepMania", null),
-                    ("📦 Arc", "Quadren.Arc", null),
+                    ("📦 Arc (Quadren)", "Quadren.Arc", null),
                     ("📦 ENO M", "Cteros.ENO-M", null),
                     ("📦 KPOS", "RT3M1S.KPOS", null),
                     ("📦 minder", "mindersec.minder", null),
@@ -1112,7 +1112,7 @@ public partial class MainWindow
                     ("📦 which", "allankoechke.which", null),
                     ("📦 rust secrets", "edenian-prince.rust-secrets", null),
                     ("📦 Veyon", "VeyonSolutions.Veyon", null),
-                    ("📦 Beyond Compare", "ScooterSoftware.BeyondCompare", null),
+                    ("📦 Beyond Compare (latest)", "ScooterSoftware.BeyondCompare", null),
                     ("📦 Pomatez", "Zidoro.Pomatez", null),
                     ("📦 libvips", "libvips.libvips", null),
                     ("📦 Nova", "Jasmine.Nova", null),
@@ -2300,7 +2300,7 @@ public partial class MainWindow
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "Microsoft", "WindowsApps", "winget.exe");
                 bool hasWinget = File.Exists(wingetPath);
-                int[] chosen = PickCategorizedApps(apps.Select(a => a.Name).ToList());
+                int[] chosen = PickCategorizedApps(apps.Select(a => (a.Name, a.Id)).ToList());
                 if (chosen.Length == 0) return null;
                 string names = string.Join(", ", chosen.Select(i => apps[i].Name));
                 if (!Confirm($"تثبيت {chosen.Length} برنامج من مصادرهم الرسمية؟\n{names}",

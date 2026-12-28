@@ -78,9 +78,13 @@ public partial class MainWindow
                 string? dest = PickFolder("مكان حفظ التعريفات", "Where to save drivers");
                 if (dest == null) return null;
                 Log(L.Working);
-                string output = await ProcessRunner.RunCaptureAsync("pnputil.exe",
-                    new[] { "/export-driver", "*", dest }, timeoutSeconds: 1800);
-                return output + "\n" + L.T($"✅ التعريفات في {dest}", $"✅ Drivers saved to {dest}");
+                var (exitCode, output) = await ProcessRunner.RunCaptureWithExitAsync(
+                    "pnputil.exe", new[] { "/export-driver", "*", dest },
+                    timeoutSeconds: 1800);
+                return output + "\n" + (exitCode == 0
+                    ? L.T($"✅ التعريفات في {dest}", $"✅ Drivers saved to {dest}")
+                    : L.T("⚠️ تصدير التعريفات فشل أو اكتمل جزئيًا.",
+                          "⚠️ Driver export failed or only partly completed."));
             }),
 
         Tool("🕰️ ملفات قديمة كبيرة", "🕰️ Old large files",

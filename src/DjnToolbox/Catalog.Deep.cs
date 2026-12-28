@@ -47,6 +47,7 @@ public partial class MainWindow
                     Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
                     "Djn-registry-backup");
                 Directory.CreateDirectory(dir);
+                int failed = 0;
                 foreach (var (hive, name) in new[]
                 {
                     (@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion", "HKLM-CurrentVersion"),
@@ -55,13 +56,18 @@ public partial class MainWindow
                     (@"HKCU", "HKCU-Full"),
                 })
                 {
-                    await ProcessRunner.RunCaptureAsync("reg.exe", new[]
-                    {
-                        "export", hive, Path.Combine(dir, name + ".reg"), "/y"
-                    });
+                    var (exitCode, _) = await ProcessRunner.RunCaptureWithExitAsync(
+                        "reg.exe", new[]
+                        {
+                            "export", hive, Path.Combine(dir, name + ".reg"), "/y"
+                        });
+                    if (exitCode != 0) failed++;
                 }
-                return L.T($"💾 النسخة الاحتياطية على سطح المكتب: Djn-registry-backup",
-                           $"💾 Backup on your Desktop: Djn-registry-backup");
+                return failed == 0
+                    ? L.T("💾 النسخة الاحتياطية على سطح المكتب: Djn-registry-backup",
+                          "💾 Backup on your Desktop: Djn-registry-backup")
+                    : L.T($"⚠️ {failed} مفتاح فشل تصديره؛ النسخة ناقصة في Djn-registry-backup",
+                          $"⚠️ {failed} hive(s) failed to export; backup is incomplete.");
             }),
     };
 
