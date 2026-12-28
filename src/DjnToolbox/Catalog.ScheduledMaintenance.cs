@@ -11,12 +11,20 @@ public partial class MainWindow
             "Safe cache/temp cleanup every Friday 6 PM with a report; cancellable",
             async () =>
             {
-                bool create = Confirm(
-                    "جدولة صيانة صامتة كل جمعة 6 مساءً؟\nهتنضف مؤقت المستخدم وتقارير الأخطاء وكاش الصور والشيدر والمتصفحات بس، وتمسح DNS وتسيب تقرير.\n(لا = إلغاء الجدولة)",
-                    "Schedule silent maintenance every Friday 6 PM?\nIt only cleans user temp, error reports, thumbnail/shader/browser caches, flushes DNS and leaves a report.\n(No = cancel the schedule)");
-                return create
-                    ? await ScheduledMaintenance.ScheduleAsync()
-                    : await ScheduledMaintenance.CancelAsync();
+                int pick = PickOneFromList(
+                    "صيانة صامتة كل جمعة 6 مساءً: تنضيف آمن وتقرير.",
+                    "Silent maintenance every Friday 6 PM: safe cleanup and a report.",
+                    new List<string>
+                    {
+                        L.T("جدولة الصيانة", "Schedule maintenance"),
+                        L.T("إلغاء الجدولة", "Cancel the schedule")
+                    });
+                return pick switch
+                {
+                    0 => await ScheduledMaintenance.ScheduleAsync(),
+                    1 => await ScheduledMaintenance.CancelAsync(),
+                    _ => L.Cancelled
+                };
             }),
 
         Tool("🧾 آخر تقرير صيانة", "🧾 Last maintenance report",

@@ -16,12 +16,19 @@ public partial class MainWindow
             async () =>
             {
                 if (!SystemInfo.IsAdministrator()) return L.NeedAdmin;
-                bool disable = Confirm($"إيقاف {ar}؟ (لا = تشغيله)",
-                                       $"Disable {en}? (No = enable it)");
-                await ProcessRunner.RunCaptureAsync("sc.exe", new[]
-                {
-                    "config", service, "start=", disable ? "disabled" : "auto"
-                });
+                int pick = PickOneFromList($"{ar}:", $"{en}:",
+                    new List<string> { L.T("إيقافها", "Disable it"),
+                                       L.T("تشغيلها", "Enable it") });
+                if (pick < 0) return L.Cancelled;
+                bool disable = pick == 0;
+                var (configExit, configOut) =
+                    await ProcessRunner.RunCaptureWithExitAsync("sc.exe", new[]
+                    {
+                        "config", service, "start=", disable ? "disabled" : "auto"
+                    });
+                if (configExit != 0)
+                    return L.T($"⚠️ ما قدرناش نغير {ar}:\n{configOut}",
+                               $"⚠️ Could not change {en}:\n{configOut}");
                 await ProcessRunner.RunCaptureAsync("net.exe", new[]
                 {
                     disable ? "stop" : "start", service
@@ -109,18 +116,21 @@ public partial class MainWindow
                     SetReg(RegistryHive.LocalMachine,
                         @"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management",
                         "LargeSystemCache", 1);
-                    await ProcessRunner.RunCaptureAsync("sc.exe", new[]
+                    bool ok = await RunChecked("sc.exe", new[]
                         { "config", "SysMain", "start=", "disabled" });
                     await ProcessRunner.RunCaptureAsync("net.exe", new[]
                         { "stop", "SysMain" });
-                    await ProcessRunner.RunCaptureAsync("netsh.exe", new[]
+                    ok &= await RunChecked("netsh.exe", new[]
                     {
                         "interface", "tcp", "set", "global",
                         "autotuninglevel=normal", "ecncapability=enabled",
                         "rss=enabled", "rsc=enabled"
                     });
-                    return L.T("🚀 كسر الحدود العام شغال. أعد التشغيل لأقصى تأثير.",
-                               "🚀 General limit-breaker on. Restart for full effect.");
+                    return ok
+                        ? L.T("🚀 كسر الحدود العام شغال. أعد التشغيل لأقصى تأثير.",
+                              "🚀 General limit-breaker on. Restart for full effect.")
+                        : L.T("⚠️ تعديلات الريجستري اتطبقت، لكن خدمة أو ضبط شبكة اترفض على الجهاز ده.",
+                              "⚠️ Registry tweaks applied, but a service or network setting was refused on this machine.");
                 });
             }),
 
@@ -189,9 +199,12 @@ public partial class MainWindow
             async () =>
             {
                 if (!SystemInfo.IsAdministrator()) return L.NeedAdmin;
-                bool tune = Confirm("ضبط الشبكة للأقصى؟ (لا = رجوع للافتراضي)",
-                                    "Tune network to maximum? (No = back to default)");
-                await ProcessRunner.RunCaptureAsync("netsh.exe", new[]
+                int pick = PickOneFromList("ضبط شبكة TCP:", "TCP network tuning:",
+                    new List<string> { L.T("ضبط للأقصى", "Tune to maximum"),
+                                       L.T("رجوع للافتراضي", "Back to default") });
+                if (pick < 0) return L.Cancelled;
+                bool tune = pick == 0;
+                bool ok = await RunChecked("netsh.exe", new[]
                 {
                     "interface", "tcp", "set", "global",
                     tune ? "autotuninglevel=normal" : "autotuninglevel=normal",
@@ -200,6 +213,8 @@ public partial class MainWindow
                     tune ? "rsc=enabled" : "rsc=disabled",
                     tune ? "timestamps=enabled" : "timestamps=disabled"
                 });
+                if (!ok) return L.T("⚠️ ضبط الشبكة اترفض على الجهاز ده.",
+                                    "⚠️ Network tuning was refused on this machine.");
                 return tune
                     ? L.T("🌐 الشبكة مضبوطة للأقصى.", "🌐 Network tuned to maximum.")
                     : L.T("🌐 الشبكة رجعت للافتراضي.", "🌐 Network back to default.");

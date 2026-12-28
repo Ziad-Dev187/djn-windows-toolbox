@@ -17,6 +17,12 @@ public partial class MainWindow
         sub.SetValue(value, data, RegistryValueKind.DWord);
     }
 
+    private static async Task<bool> RunChecked(string exe, string[] args)
+    {
+        var (exitCode, _) = await ProcessRunner.RunCaptureWithExitAsync(exe, args);
+        return exitCode == 0;
+    }
+
     private List<ToolItem> GamingTools() => new()
     {
         Tool("👹 وضع الوحش: كسر حدود الأداء", "👹 Beast mode: break performance limits",
@@ -57,22 +63,27 @@ public partial class MainWindow
                     SetReg(RegistryHive.LocalMachine,
                         @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling",
                         "PowerThrottlingOff", 1);
-                    await ProcessRunner.RunCaptureAsync("powercfg.exe", new[]
+                    bool powerOk = true;
+                    foreach (string mode in new[] { "/setacvalueindex", "/setdcvalueindex" })
                     {
-                        "/setacvalueindex", "scheme_current", "sub_processor",
-                        "CPMINCORES", "100"
-                    });
-                    await ProcessRunner.RunCaptureAsync("powercfg.exe", new[]
-                    {
-                        "/setacvalueindex", "scheme_current", "sub_processor",
-                        "PROCTHROTTLEMIN", "100"
-                    });
-                    await ProcessRunner.RunCaptureAsync("powercfg.exe", new[]
-                    {
-                        "/setactive", "scheme_current"
-                    });
-                    return L.T("👹 وضع الوحش شغال. أعد التشغيل لأقصى تأثير، واستمتع بكل فريم.",
-                               "👹 Beast mode on. Restart for full effect, and enjoy every frame.");
+                        powerOk &= await RunChecked("powercfg.exe", new[]
+                        {
+                            mode, "scheme_current", "sub_processor",
+                            "CPMINCORES", "100"
+                        });
+                        powerOk &= await RunChecked("powercfg.exe", new[]
+                        {
+                            mode, "scheme_current", "sub_processor",
+                            "PROCTHROTTLEMIN", "100"
+                        });
+                    }
+                    powerOk &= await RunChecked("powercfg.exe",
+                        new[] { "/setactive", "scheme_current" });
+                    return powerOk
+                        ? L.T("👹 وضع الوحش شغال. أعد التشغيل لأقصى تأثير، واستمتع بكل فريم.",
+                              "👹 Beast mode on. Restart for full effect, and enjoy every frame.")
+                        : L.T("⚠️ تعديلات الريجستري اتطبقت، لكن بعض إعدادات الطاقة اترفضت على الجهاز ده.",
+                              "⚠️ Registry tweaks applied, but some power settings were refused on this machine.");
                 });
             }),
 
@@ -81,6 +92,18 @@ public partial class MainWindow
             "Stop Windows recording while you play, freeing performance",
             RegistryHive.CurrentUser, @"System\GameConfigStore",
             "GameDVR_Enabled", 0, 1),
+        Tweak("🎥", "إيقاف Game DVR على مستوى النظام", "Disable system-wide Game DVR",
+            "منع التسجيل الخلفي بسياسة النظام",
+            "Block background recording by system policy",
+            RegistryHive.LocalMachine,
+            @"SOFTWARE\Policies\Microsoft\Windows\GameDVR",
+            "AllowGameDVR", 0, 1),
+        Tweak("🎮", "أولوية مهام الألعاب", "Game task priority",
+            "أولوية جدولة قصوى لمهام الألعاب",
+            "Maximum scheduling priority for game tasks",
+            RegistryHive.LocalMachine,
+            @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games",
+            "Priority", 6, 2),
         Tweak("🖥️", "إيقاف تحسينات ملء الشاشة", "Disable fullscreen optimizations",
             "ملء شاشة حقيقي بتأخير أقل في الألعاب القديمة والتنافسية",
             "True exclusive fullscreen with lower latency",
@@ -111,15 +134,22 @@ public partial class MainWindow
             async () =>
             {
                 if (!SystemInfo.IsAdministrator()) return L.NeedAdmin;
-                bool unpark = Confirm("فك ركن كل الأنوية؟ (لا = رجوع للافتراضي)",
-                                      "Unpark all cores? (No = back to default)");
-                await ProcessRunner.RunCaptureAsync("powercfg.exe", new[]
-                {
-                    "/setacvalueindex", "scheme_current", "sub_processor",
-                    "CPMINCORES", unpark ? "100" : "10"
-                });
-                await ProcessRunner.RunCaptureAsync("powercfg.exe",
+                int pick = PickOneFromList("ركن أنوية المعالج:", "CPU core parking:",
+                    new List<string> { L.T("فك ركن كل الأنوية", "Unpark all cores"),
+                                       L.T("رجوع للافتراضي", "Back to default") });
+                if (pick < 0) return L.Cancelled;
+                bool unpark = pick == 0;
+                bool ok = true;
+                foreach (string mode in new[] { "/setacvalueindex", "/setdcvalueindex" })
+                    ok &= await RunChecked("powercfg.exe", new[]
+                    {
+                        mode, "scheme_current", "sub_processor",
+                        "CPMINCORES", unpark ? "100" : "10"
+                    });
+                ok &= await RunChecked("powercfg.exe",
                     new[] { "/setactive", "scheme_current" });
+                if (!ok) return L.T("⚠️ إعداد الطاقة اترفض على الجهاز ده.",
+                                    "⚠️ The power setting was refused on this machine.");
                 return unpark
                     ? L.T("🧠 كل الأنوية صاحية.", "🧠 All cores unparked.")
                     : L.T("🧠 رجع ركن الأنوية للافتراضي.", "🧠 Core parking back to default.");
@@ -131,15 +161,24 @@ public partial class MainWindow
             async () =>
             {
                 if (!SystemInfo.IsAdministrator()) return L.NeedAdmin;
-                bool pin = Confirm("تثبيت المعالج على 100%؟ هيستهلك طاقة وحرارة أكتر. (لا = افتراضي)",
-                                   "Pin CPU at 100%? More power and heat. (No = default)");
-                await ProcessRunner.RunCaptureAsync("powercfg.exe", new[]
-                {
-                    "/setacvalueindex", "scheme_current", "sub_processor",
-                    "PROCTHROTTLEMIN", pin ? "100" : "5"
-                });
-                await ProcessRunner.RunCaptureAsync("powercfg.exe",
+                int pick = PickOneFromList(
+                    "أدنى حالة معالج (100% طاقة وحرارة أكتر):",
+                    "Minimum CPU state (100% uses more power and heat):",
+                    new List<string> { L.T("تثبيت على 100%", "Pin at 100%"),
+                                       L.T("رجوع للافتراضي", "Back to default") });
+                if (pick < 0) return L.Cancelled;
+                bool pin = pick == 0;
+                bool ok = true;
+                foreach (string mode in new[] { "/setacvalueindex", "/setdcvalueindex" })
+                    ok &= await RunChecked("powercfg.exe", new[]
+                    {
+                        mode, "scheme_current", "sub_processor",
+                        "PROCTHROTTLEMIN", pin ? "100" : "5"
+                    });
+                ok &= await RunChecked("powercfg.exe",
                     new[] { "/setactive", "scheme_current" });
+                if (!ok) return L.T("⚠️ إعداد الطاقة اترفض على الجهاز ده.",
+                                    "⚠️ The power setting was refused on this machine.");
                 return pin
                     ? L.T("🔥 المعالج مثبت على أقصى تردد.", "🔥 CPU pinned at max frequency.")
                     : L.T("🔥 رجعت حالة المعالج للافتراضي.", "🔥 CPU state back to default.");
@@ -151,22 +190,31 @@ public partial class MainWindow
             async () =>
             {
                 if (!SystemInfo.IsAdministrator()) return L.NeedAdmin;
-                bool off = Confirm("إيقاف توفير طاقة USB وPCIe؟ (لا = تفعيله)",
-                                   "Disable USB/PCIe power saving? (No = enable it)");
-                await ProcessRunner.RunCaptureAsync("powercfg.exe", new[]
+                int pick = PickOneFromList("توفير طاقة USB وPCIe:", "USB/PCIe power saving:",
+                    new List<string> { L.T("إيقافه", "Disable it"),
+                                       L.T("تفعيله", "Enable it") });
+                if (pick < 0) return L.Cancelled;
+                bool off = pick == 0;
+                bool ok = true;
+                foreach (string mode in new[] { "/setacvalueindex", "/setdcvalueindex" })
                 {
-                    "/setacvalueindex", "scheme_current",
-                    "2a737441-1930-4402-8d77-b2bebba308a3",
-                    "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", off ? "0" : "1"
-                });
-                await ProcessRunner.RunCaptureAsync("powercfg.exe", new[]
-                {
-                    "/setacvalueindex", "scheme_current",
-                    "501a4d13-42af-4429-9fd1-a8218c268e20",
-                    "ee12f906-d277-404b-b6da-e5fa1a576df5", off ? "0" : "1"
-                });
-                await ProcessRunner.RunCaptureAsync("powercfg.exe",
+                    ok &= await RunChecked("powercfg.exe", new[]
+                    {
+                        mode, "scheme_current",
+                        "2a737441-1930-4402-8d77-b2bebba308a3",
+                        "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", off ? "0" : "1"
+                    });
+                    ok &= await RunChecked("powercfg.exe", new[]
+                    {
+                        mode, "scheme_current",
+                        "501a4d13-42af-4429-9fd1-a8218c268e20",
+                        "ee12f906-d277-404b-b6da-e5fa1a576df5", off ? "0" : "1"
+                    });
+                }
+                ok &= await RunChecked("powercfg.exe",
                     new[] { "/setactive", "scheme_current" });
+                if (!ok) return L.T("⚠️ بعض إعدادات الطاقة اترفضت على الجهاز ده.",
+                                    "⚠️ Some power settings were refused on this machine.");
                 return off
                     ? L.T("🔌 توفير طاقة USB وPCIe وقف.", "🔌 USB/PCIe power saving off.")
                     : L.T("🔌 توفير الطاقة رجع.", "🔌 Power saving back on.");
@@ -178,10 +226,17 @@ public partial class MainWindow
             async () =>
             {
                 if (!SystemInfo.IsAdministrator()) return L.NeedAdmin;
-                bool off = Confirm("إيقاف Dynamic Tick؟ يحتاج إعادة تشغيل. (لا = تفعيله)",
-                                   "Disable Dynamic Tick? Restart required. (No = enable it)");
-                await ProcessRunner.RunCaptureAsync("bcdedit.exe",
-                    new[] { "/set", "disabledynamictick", off ? "yes" : "no" });
+                int pick = PickOneFromList(
+                    "Dynamic Tick (يحتاج إعادة تشغيل):",
+                    "Dynamic Tick (restart required):",
+                    new List<string> { L.T("إيقافه", "Disable it"),
+                                       L.T("تفعيله", "Enable it") });
+                if (pick < 0) return L.Cancelled;
+                bool off = pick == 0;
+                if (!await RunChecked("bcdedit.exe",
+                        new[] { "/set", "disabledynamictick", off ? "yes" : "no" }))
+                    return L.T("⚠️ bcdedit رفض التعديل (Secure Boot ممكن يكون السبب).",
+                               "⚠️ bcdedit refused the change (Secure Boot may be why).");
                 return off
                     ? L.T("⏱️ Dynamic Tick وقف. أعد التشغيل.", "⏱️ Dynamic Tick off. Restart now.")
                     : L.T("⏱️ Dynamic Tick رجع. أعد التشغيل.", "⏱️ Dynamic Tick back on. Restart now.");
@@ -194,25 +249,40 @@ public partial class MainWindow
             {
                 if (!SystemInfo.IsAdministrator()) return L.NeedAdmin;
                 if (!Confirm(
-                        "⚠️ كسر سرعة: هيتثبت تردد كارت NVIDIA على أقصى Boost. حرارة واستهلاك أعلى، وراقب الحرارة. الاسترجاع بأداة إعادة ضبط الكارت. متأكد؟",
-                        "⚠️ Overclock: locks your NVIDIA GPU at max Boost. More heat and power; watch temperatures. Reset with the GPU reset tool. Sure?"))
+                        "⚠️ كسر سرعة: هيتثبت تردد أول كارت NVIDIA على أقصى Boost ويرفع حد الطاقة لأقصى حد رسمي للكارت. حرارة واستهلاك أعلى، وراقب الحرارة. الاسترجاع بأداة إعادة ضبط الكارت. متأكد؟",
+                        "⚠️ Overclock: locks the first NVIDIA GPU at max Boost and raises its power limit to the card's official maximum. More heat and power; watch temperatures. Reset with the GPU reset tool. Sure?"))
                     return L.Cancelled;
                 try
                 {
                     string max = await ProcessRunner.RunCaptureAsync(
                         "nvidia-smi.exe",
-                        new[] { "--query-gpu=clocks.max.graphics",
+                        new[] { "-i", "0", "--query-gpu=clocks.max.graphics",
                                 "--format=csv,noheader,nounits" });
                     string mhz = max.Split('\n')[0].Trim();
                     if (!int.TryParse(mhz, out int clock) || clock <= 0)
                         return L.T("ما لقيتش كارت NVIDIA أو تعريفه.",
                                    "No NVIDIA GPU or driver found.");
-                    await ProcessRunner.RunCaptureAsync("nvidia-smi.exe",
-                        new[] { "-lgc", $"{clock},{clock}" });
-                    await ProcessRunner.RunCaptureAsync("nvidia-smi.exe",
-                        new[] { "-pl", "999" });
-                    return L.T($"🚀 الكارت مثبت على {clock} MHz أقصى Boost. راقب الحرارة!",
-                               $"🚀 GPU locked at {clock} MHz max Boost. Watch temperatures!");
+                    if (!await RunChecked("nvidia-smi.exe",
+                            new[] { "-i", "0", "-lgc", $"{clock},{clock}" }))
+                        return L.T("⚠️ تعريف NVIDIA رفض تثبيت التردد على الكارت ده.",
+                                   "⚠️ The NVIDIA driver refused to lock clocks on this GPU.");
+                    string power = await ProcessRunner.RunCaptureAsync(
+                        "nvidia-smi.exe",
+                        new[] { "-i", "0", "--query-gpu=power.max_limit",
+                                "--format=csv,noheader,nounits" });
+                    bool powerOk = double.TryParse(power.Split('\n')[0].Trim(),
+                        System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out double maxWatts) && maxWatts > 0
+                        && await RunChecked("nvidia-smi.exe",
+                            new[] { "-i", "0", "-pl",
+                                    maxWatts.ToString("F0",
+                                        System.Globalization.CultureInfo.InvariantCulture) });
+                    return powerOk
+                        ? L.T($"🚀 الكارت مثبت على {clock} MHz أقصى Boost وحد الطاقة الأقصى الرسمي. راقب الحرارة!",
+                              $"🚀 GPU locked at {clock} MHz max Boost with the official maximum power limit. Watch temperatures!")
+                        : L.T($"🚀 الكارت مثبت على {clock} MHz، لكن حد الطاقة ما اترفعش على الكارت ده. راقب الحرارة!",
+                              $"🚀 GPU locked at {clock} MHz, but the power limit was not raised on this GPU. Watch temperatures!");
                 }
                 catch
                 {
@@ -229,12 +299,25 @@ public partial class MainWindow
                 if (!SystemInfo.IsAdministrator()) return L.NeedAdmin;
                 try
                 {
-                    await ProcessRunner.RunCaptureAsync("nvidia-smi.exe",
-                        new[] { "-rgc" });
-                    await ProcessRunner.RunCaptureAsync("nvidia-smi.exe",
-                        new[] { "-pl", "0" });
-                    return L.T("↩️ الكارت رجع للافتراضي الآمن.",
-                               "↩️ GPU back to safe defaults.");
+                    bool clocksOk = await RunChecked("nvidia-smi.exe",
+                        new[] { "-i", "0", "-rgc" });
+                    string power = await ProcessRunner.RunCaptureAsync(
+                        "nvidia-smi.exe",
+                        new[] { "-i", "0", "--query-gpu=power.default_limit",
+                                "--format=csv,noheader,nounits" });
+                    bool powerOk = double.TryParse(power.Split('\n')[0].Trim(),
+                        System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out double watts) && watts > 0
+                        && await RunChecked("nvidia-smi.exe",
+                            new[] { "-i", "0", "-pl",
+                                    watts.ToString("F0",
+                                        System.Globalization.CultureInfo.InvariantCulture) });
+                    return clocksOk && powerOk
+                        ? L.T("↩️ الكارت رجع للافتراضي الآمن.",
+                              "↩️ GPU back to safe defaults.")
+                        : L.T("⚠️ إعادة الضبط ما كملتش بالكامل على الكارت ده. أعد تشغيل الجهاز لرجوع الافتراضي.",
+                              "⚠️ Reset did not fully apply on this GPU. Restart the PC to restore defaults.");
                 }
                 catch
                 {

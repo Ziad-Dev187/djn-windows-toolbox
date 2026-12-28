@@ -73,6 +73,7 @@ public static class DiskMap
         foreach (string dir in topDirs)
         {
             token.ThrowIfCancellationRequested();
+            if (++visited > MaxVisited) { partial = true; break; }
             try
             {
                 if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
