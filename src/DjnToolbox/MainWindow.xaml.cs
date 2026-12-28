@@ -761,7 +761,8 @@ public partial class MainWindow : Window
 
     /// <summary>Searchable multi-select list dialog. Returns chosen indices.</summary>
     public int[] PickManyFromList(string arabic, string english,
-        IReadOnlyList<string> items, IReadOnlyCollection<int>? preselected = null)
+        IReadOnlyList<string> items, IReadOnlyCollection<int>? preselected = null,
+        string? okArabic = null, string? okEnglish = null)
     {
         var selected = preselected != null
             ? new HashSet<int>(preselected) : new HashSet<int>();
@@ -803,7 +804,7 @@ public partial class MainWindow : Window
         Refresh("");
         search.TextChanged += (_, _) => Refresh(search.Text.Trim());
 
-        var ok = new Button { Content = L.T("تثبيت المختار", "Install selected"), IsDefault = true, MinWidth = 130, Margin = new Thickness(0, 0, 8, 0) };
+        var ok = new Button { Content = L.T(okArabic ?? "تثبيت المختار", okEnglish ?? "Install selected"), IsDefault = true, MinWidth = 130, Margin = new Thickness(0, 0, 8, 0) };
         var cancel = new Button { Content = L.T("إلغاء", "Cancel"), IsCancel = true, MinWidth = 90 };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(ok);
@@ -837,6 +838,74 @@ public partial class MainWindow : Window
         search.Focus();
         if (dialog.ShowDialog() != true) return Array.Empty<int>();
         return selected.OrderBy(i => i).ToArray();
+    }
+
+
+    /// <summary>Searchable single-select list dialog. Returns -1 if cancelled.</summary>
+    public int PickOneFromList(string arabic, string english,
+        IReadOnlyList<string> items)
+    {
+        var search = new TextBox { Margin = new Thickness(0, 0, 0, 8), MinWidth = 460 };
+        var list = new ListBox
+        {
+            Height = 400,
+            Background = new SolidColorBrush(Color.FromRgb(0x10, 0x10, 0x1E)),
+            Foreground = Brushes.White,
+            FontSize = 14
+        };
+        void Refresh(string filter)
+        {
+            list.Items.Clear();
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (filter.Length > 0
+                    && !items[i].Contains(filter, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                list.Items.Add(new ListBoxItem { Content = items[i], Tag = i });
+            }
+        }
+        Refresh("");
+        search.TextChanged += (_, _) => Refresh(search.Text.Trim());
+        var ok = new Button { Content = L.T("اختيار", "Select"), IsDefault = true, MinWidth = 110, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = L.T("إلغاء", "Cancel"), IsCancel = true, MinWidth = 90 };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        var stack = new StackPanel { Margin = new Thickness(16) };
+        stack.Children.Add(new TextBlock
+        {
+            Text = L.T(arabic, english),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 8),
+            Foreground = Brushes.White,
+            FontWeight = FontWeights.Bold
+        });
+        stack.Children.Add(search);
+        stack.Children.Add(list);
+        stack.Children.Add(new Border { Height = 10 });
+        stack.Children.Add(buttons);
+        var dialog = new Window
+        {
+            Title = L.T("اختيار", "Select"),
+            Content = stack,
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ResizeMode = ResizeMode.NoResize,
+            Background = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x2A)),
+            FlowDirection = FlowDirection
+        };
+        ok.Click += (_, _) =>
+        {
+            if (list.SelectedItem != null) dialog.DialogResult = true;
+        };
+        list.MouseDoubleClick += (_, _) =>
+        {
+            if (list.SelectedItem != null) dialog.DialogResult = true;
+        };
+        search.Focus();
+        if (dialog.ShowDialog() != true) return -1;
+        return (int)((ListBoxItem)list.SelectedItem).Tag;
     }
 
     /// <summary>Run heavy work off the UI thread; result text goes to output.</summary>
