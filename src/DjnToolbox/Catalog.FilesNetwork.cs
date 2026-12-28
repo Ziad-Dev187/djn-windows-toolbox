@@ -40,22 +40,6 @@ public partial class MainWindow
                 return Lines(files.Select(f => $"{SystemInfo.FormatBytes(f.Length),12}   {f.FullName}"));
             }),
 
-        Tool("📊 أكبر المجلدات الفرعية", "📊 Largest subfolders",
-            "تحليل حجم كل مجلد فرعي", "Size of each subfolder",
-            async () =>
-            {
-                string? folder = PickFolder("اختار المجلد", "Pick a folder");
-                if (folder == null) return null;
-                Log(L.Working);
-                return await Task.Run(() =>
-                {
-                    var sizes = Directory.EnumerateDirectories(folder)
-                        .Select(d => (Path: d, Size: CleanupTools.FolderSize(d)))
-                        .OrderByDescending(x => x.Size)
-                        .Take(30);
-                    return Lines(sizes.Select(x => $"{SystemInfo.FormatBytes(x.Size),12}   {x.Path}"));
-                });
-            }),
 
         Tool("👯 البحث عن ملفات مكررة", "👯 Find duplicate files",
             "تقرير بالبصمة — مفيش حذف تلقائي", "Hash-based report — no automatic deletion",
@@ -95,18 +79,6 @@ public partial class MainWindow
                            $"✅ Backup done: {zip} ({SystemInfo.FormatBytes(new FileInfo(zip).Length)})");
             }),
 
-        Tool("📦 فك ضغط ملف ZIP", "📦 Extract ZIP file",
-            "استخراج أرشيف لمجلد تختاره", "Extract an archive to a folder you pick",
-            async () =>
-            {
-                string? zip = PickFile("اختار ملف ZIP", "Pick a ZIP file", "ZIP archives|*.zip");
-                if (zip == null) return null;
-                string? dest = PickFolder("مكان الاستخراج", "Extraction folder");
-                if (dest == null) return null;
-                Log(L.Working);
-                await Task.Run(() => FileTools.ExtractZipManaged(zip, dest));
-                return L.T($"✅ اتفك الضغط في {dest}", $"✅ Extracted to {dest}");
-            }),
 
         Tool("📂 مجلدات فاضية", "📂 Empty folders",
             "تقرير مع خيار حذفها", "Report with optional deletion",
@@ -253,16 +225,6 @@ public partial class MainWindow
                 return Lines(lines);
             }),
 
-        Tool("🏓 اختبار Ping", "🏓 Ping test",
-            "سرعة الاستجابة لخوادم معروفة", "Response time to known servers",
-            async () =>
-            {
-                Log(L.Working);
-                var results = new List<string>();
-                foreach (string host in new[] { "8.8.8.8", "1.1.1.1", "google.com" })
-                    results.Add(await NetworkTools.PingSummaryAsync(host));
-                return Lines(results);
-            }),
 
         Tool("🎯 Ping لعنوان تختاره", "🎯 Ping a custom host",
             "أي موقع أو IP", "Any site or IP",
@@ -364,12 +326,32 @@ public partial class MainWindow
             }),
 
         Tool("📝 ملف Hosts", "📝 Hosts file",
-            "فتحه للتحرير كمسؤول", "Open it for editing as admin",
-            () =>
+            "فحص الإدخالات غير الافتراضية أو فتحه للتحرير كمسؤول",
+            "Check non-default entries or open it for editing as admin",
+            async () =>
             {
                 string hosts = Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts");
-                ProcessRunner.Launch("notepad.exe", new[] { hosts }, elevated: true);
-                return Task.FromResult<string?>(null);
+                int pick = PickOneFromList("ملف Hosts:", "Hosts file:",
+                    new List<string> { L.T("فحص الإدخالات", "Check entries"),
+                                       L.T("فتح للتحرير كمسؤول", "Open for editing as admin") });
+                if (pick < 0) return L.Cancelled;
+                if (pick == 1)
+                {
+                    ProcessRunner.Launch("notepad.exe", new[] { hosts }, elevated: true);
+                    return null;
+                }
+                return await Task.Run(() =>
+                {
+                    var entries = File.ReadAllLines(hosts)
+                        .Select(l => l.Trim())
+                        .Where(l => l.Length > 0 && !l.StartsWith("#"))
+                        .ToList();
+                    return entries.Count == 0
+                        ? L.T("✅ ملف Hosts نظيف، مفيش إدخالات مخصصة.",
+                              "✅ Hosts file is clean, no custom entries.")
+                        : L.T($"⚠️ {entries.Count} إدخال مخصص:\n", $"⚠️ {entries.Count} custom entries:\n")
+                          + Lines(entries.Take(50));
+                });
             })
     };
 

@@ -12,16 +12,26 @@ public partial class MainWindow
         RegistryHive hive, string key, string value,
         int onValue, int offValue)
     {
-        return Tool($"{emoji} {ar} (مسؤول)", $"{emoji} {en} (admin)",
+        string suffixAr = hive == RegistryHive.LocalMachine ? " (مسؤول)" : "";
+        string suffixEn = hive == RegistryHive.LocalMachine ? " (admin)" : "";
+        return Tool($"{emoji} {ar}{suffixAr}", $"{emoji} {en}{suffixEn}",
             arDesc, enDesc,
             async () =>
             {
-                if (!SystemInfo.IsAdministrator()) return L.NeedAdmin;
+                if (hive == RegistryHive.LocalMachine
+                    && !SystemInfo.IsAdministrator()) return L.NeedAdmin;
                 int current;
                 using (var baseKey = RegistryKey.OpenBaseKey(hive,
                            RegistryView.Registry64))
-                using (var sub = baseKey.CreateSubKey(key))
-                    current = Convert.ToInt32(sub.GetValue(value, offValue));
+                using (var sub = baseKey.OpenSubKey(key))
+                {
+                    object? raw = sub?.GetValue(value);
+                    current = raw == null ? offValue
+                        : int.TryParse(raw.ToString(), out int parsed)
+                            ? parsed : offValue;
+                    if (value.Length == 0)
+                        current = raw == null ? offValue : onValue;
+                }
                 bool turningOn = current != onValue;
                 if (!Confirm(
                         turningOn ? $"تفعيل: {ar}؟" : $"إيقاف: {ar}؟",
@@ -32,8 +42,22 @@ public partial class MainWindow
                     using var baseKey = RegistryKey.OpenBaseKey(hive,
                         RegistryView.Registry64);
                     using var sub = baseKey.CreateSubKey(key);
-                    sub.SetValue(value, turningOn ? onValue : offValue,
-                        RegistryValueKind.DWord);
+                    if (value.Length == 0)
+                    {
+                        // Classic context menu: empty default value on,
+                        // no default value off.
+                        if (turningOn)
+                            sub.SetValue("", "", RegistryValueKind.String);
+                        else
+                            sub.DeleteValue("", throwOnMissingValue: false);
+                    }
+                    else if (value == "InitialKeyboardIndicators")
+                        sub.SetValue(value,
+                            (turningOn ? onValue : offValue).ToString(),
+                            RegistryValueKind.String);
+                    else
+                        sub.SetValue(value, turningOn ? onValue : offValue,
+                            RegistryValueKind.DWord);
                     return turningOn
                         ? L.T($"✅ اتفعّل: {ar}. بعض التعديلات تحتاج إعادة تشغيل أو تسجيل خروج.",
                               $"✅ Enabled: {en}. Some tweaks need a restart or sign-out.")
@@ -105,12 +129,6 @@ public partial class MainWindow
             RegistryHive.CurrentUser,
             @"Control Panel\Keyboard",
             "InitialKeyboardIndicators", 2, 0),
-        Tweak("🖱️", "إيقاف تسارع الفأرة", "Disable mouse acceleration",
-            "حركة فأرة خام دقيقة للألعاب والتصميم",
-            "Raw, precise mouse movement for gaming and design",
-            RegistryHive.CurrentUser,
-            @"Control Panel\Mouse",
-            "MouseSpeed", 0, 1),
         Tweak("⚡", "إيقاف خنق الطاقة", "Disable power throttling",
             "منع الويندوز من تقليل أداء المعالج لتوفير الطاقة",
             "Stop Windows from throttling CPU performance to save power",
@@ -147,12 +165,6 @@ public partial class MainWindow
             RegistryHive.LocalMachine,
             @"SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\LogonUI\BootAnimation",
             "DisableStartupSound", 1, 0),
-        Tweak("💤", "إيقاف الإسبات وتحرير مساحته", "Disable hibernation",
-            "حذف ملف hiberfil وتحرير مساحة كبيرة من القرص",
-            "Remove hiberfil.sys and free significant disk space",
-            RegistryHive.LocalMachine,
-            @"SYSTEM\CurrentControlSet\Control\Power",
-            "HibernateEnabled", 0, 1),
         Tweak("🛡️", "إيقاف SmartScreen", "Disable SmartScreen",
             "إيقاف فحص البرامج عند التشغيل (استخدم بحذر)",
             "Stop app launch screening (use with care)",

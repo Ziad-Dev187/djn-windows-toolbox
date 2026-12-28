@@ -1,3 +1,5 @@
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Management;
 using System.Runtime.InteropServices;
@@ -41,9 +43,6 @@ public partial class MainWindow
                     new[] { "-SignatureUpdate" }, timeoutSeconds: 600);
             }),
 
-        Tool("🧱 حالة جدار الحماية", "🧱 Firewall status",
-            "كل ملفات تعريف الجدار", "All firewall profiles",
-            () => Heavy(() => InternalTools.FirewallStatus())),
 
         Tool("🔐 وضع الأمان العام", "🔐 Overall security posture",
             "UAC والتحكم عن بعد ومعرّف الإعلانات", "UAC, Remote Desktop, advertising ID",
@@ -140,17 +139,11 @@ public partial class MainWindow
                     : Lines(problems);
             })),
 
-        Tool("🧩 قائمة التعريفات", "🧩 Driver list",
-            "كل تعريفات الجهاز وإصداراتها", "All device drivers and versions",
-            () => Heavy(() => Lines(InternalTools.SignedDrivers()))),
 
         Tool("🎛️ إدارة الأجهزة", "🎛️ Device Manager",
             "الأجهزة والتعريفات", "Devices and drivers",
             () => { ProcessRunner.Launch("devmgmt.msc"); return Task.FromResult<string?>(null); }),
 
-        Tool("💽 صحة الأقراص", "💽 Disk health",
-            "نوع وحجم وحالة كل قرص", "Type, size and status of each disk",
-            () => Heavy(() => Lines(WmiTools.PhysicalDisks()))),
 
         Tool("💽 إدارة الأقراص", "💽 Disk Management",
             "الأقسام والتهيئة", "Partitions and formatting",
@@ -192,19 +185,6 @@ public partial class MainWindow
                     new[] { drive, "/scan" }, timeoutSeconds: 1800);
             }),
 
-        Tool("🔋 تقرير البطارية", "🔋 Battery report",
-            "صحة بطارية اللابتوب بالتفصيل", "Detailed laptop battery health",
-            async () =>
-            {
-                string path = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "battery-report.html");
-                await ProcessRunner.RunCaptureAsync("powercfg.exe",
-                    new[] { "/batteryreport", "/output", path });
-                if (!File.Exists(path))
-                    return L.T("⚠️ تعذر عمل التقرير (جهاز مكتبي؟)", "⚠️ Could not create report (desktop PC?)");
-                ProcessRunner.Launch("explorer.exe", new[] { path });
-                return L.T($"✅ التقرير على سطح المكتب: {path}", $"✅ Report on Desktop: {path}");
-            }),
 
         Tool("🔑 حالة تفعيل الويندوز", "🔑 Windows activation status",
             "معلومات الترخيص", "License information",
@@ -224,12 +204,21 @@ public partial class MainWindow
             () => { ProcessRunner.Launch("eventvwr.msc"); return Task.FromResult<string?>(null); }),
 
         Tool("⚙️ الخدمات", "⚙️ Services",
-            "خدمات الويندوز وحالتها", "Windows services and their state",
-            () => { ProcessRunner.Launch("services.msc"); return Task.FromResult<string?>(null); }),
+            "ملخص الخدمات أو فتح إدارتها", "Services summary or open management",
+            () =>
+            {
+                int pick = PickOneFromList("الخدمات:", "Services:",
+                    new List<string> { L.T("ملخص الخدمات", "Services summary"),
+                                       L.T("فتح إدارة الخدمات", "Open services management") });
+                if (pick < 0) return Task.FromResult<string?>(L.Cancelled);
+                if (pick == 1)
+                {
+                    ProcessRunner.Launch("services.msc");
+                    return Task.FromResult<string?>(null);
+                }
+                return Heavy(() => Lines(WmiTools.ServicesSummary()));
+            }),
 
-        Tool("🧾 ملخص الخدمات", "🧾 Services summary",
-            "كام خدمة شغالة وكام واقفة", "How many services run / are stopped",
-            () => Heavy(() => Lines(WmiTools.ServicesSummary()))),
 
         Tool("⏰ المهام المجدولة", "⏰ Scheduled tasks",
             "مهام بتشتغل تلقائياً في الخلفية", "Tasks that run automatically",
@@ -275,14 +264,6 @@ public partial class MainWindow
                        Lines(apps.Select(a => "• " + a));
             })),
 
-        Tool("⬆️ تحديثات البرامج المتاحة", "⬆️ Available app updates",
-            "فحص winget لكل البرامج", "winget check for all apps",
-            async () =>
-            {
-                Log(L.Working);
-                return await ProcessRunner.RunCaptureAsync("winget.exe",
-                    new[] { "upgrade", "--accept-source-agreements" }, timeoutSeconds: 600);
-            }),
 
         Tool("🚀 تحديث كل البرامج", "🚀 Update all apps",
             "تحديث جماعي بـ winget", "Bulk update via winget",
@@ -2425,9 +2406,6 @@ public partial class MainWindow
                 return Lines(results);
             }),
 
-        Tool("🗑️ إلغاء تثبيت برامج", "🗑️ Uninstall apps",
-            "إعدادات التطبيقات", "Apps settings",
-            () => { ProcessRunner.Launch("ms-settings:appsfeatures"); return Task.FromResult<string?>(null); })
     };
 
     [DllImport("kernel32.dll")]
@@ -2527,8 +2505,34 @@ public partial class MainWindow
             }),
 
         Tool("📸 لقطة شاشة", "📸 Screenshot",
-            "أداة قص الشاشة", "Snipping tool",
-            () => { ProcessRunner.Launch("ms-screenclip:"); return Task.FromResult<string?>(null); }),
+            "قص جزء من الشاشة أو حفظ الشاشة كلها PNG",
+            "Snip part of the screen or save the whole screen as PNG",
+            async () =>
+            {
+                int pick = PickOneFromList("لقطة الشاشة:", "Screenshot:",
+                    new List<string> { L.T("قص جزء من الشاشة", "Snip part of the screen"),
+                                       L.T("حفظ الشاشة كلها PNG", "Save whole screen as PNG") });
+                if (pick < 0) return L.Cancelled;
+                if (pick == 0)
+                {
+                    ProcessRunner.Launch("ms-screenclip:");
+                    return null;
+                }
+                string dest = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+                    $"screenshot-{DateTime.Now:yyyyMMdd-HHmmss}.png");
+                await Task.Run(() =>
+                {
+                    int width = GetSystemMetrics(SmCxScreen);
+                    int height = GetSystemMetrics(SmCyScreen);
+                    using var bitmap = new Bitmap(width, height);
+                    using var graphics = Graphics.FromImage(bitmap);
+                    graphics.CopyFromScreen(0, 0, 0, 0, new Size(width, height));
+                    bitmap.Save(dest, ImageFormat.Png);
+                });
+                return L.T($"✅ اللقطة على سطح المكتب: {dest}",
+                           $"✅ Screenshot on Desktop: {dest}");
+            }),
 
         Tool("🧮 الآلة الحاسبة", "🧮 Calculator",
             "حاسبة الويندوز", "Windows calculator",

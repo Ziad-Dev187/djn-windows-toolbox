@@ -237,11 +237,6 @@ public partial class MainWindow
             "Storage Sense وإدارة المساحة", "Storage Sense and space management",
             () => { ProcessRunner.Launch("ms-settings:storagesense"); return Task.FromResult<string?>(null); }),
 
-        Tool("🚀 برامج بدء التشغيل", "🚀 Startup programs",
-            "اللي بيشتغل مع الويندوز وبيبطّأ الإقلاع", "What runs at boot and slows startup",
-            () => Heavy(() => Lines(WmiTools.StartupItems().Append(
-                L.T("\n💡 للتعطيل: قسم الأداء ← إعدادات بدء التشغيل.",
-                    "\n💡 To disable: Performance section → Startup settings.")))))
     };
 
     private ToolItem CleanTool(string ar, string en, string descAr, string descEn,
@@ -260,42 +255,55 @@ public partial class MainWindow
 
     private List<ToolItem> PerformanceTools() => new()
     {
-        Tool("🔋 خطة طاقة: متوازنة", "🔋 Power plan: Balanced",
-            "الوضع الافتراضي الموفر", "Default power-saving plan",
+        Tool("🔋 خطة الطاقة", "🔋 Power plan",
+            "متوازنة أو أداء عالي أو الأداء الأقصى",
+            "Balanced, high performance or ultimate",
             async () =>
             {
-                await ProcessRunner.RunCaptureAsync("powercfg.exe",
-                    new[] { "/setactive", "381b4222-f694-41f0-9685-ff5bb260df2e" });
-                return L.T("✅ الخطة المتوازنة مفعّلة.", "✅ Balanced plan active.");
-            }),
-
-        Tool("⚡ خطة طاقة: أداء عالي", "⚡ Power plan: High performance",
-            "أقصى أداء للمعالج", "Maximum CPU performance",
-            async () =>
-            {
-                await ProcessRunner.RunCaptureAsync("powercfg.exe",
-                    new[] { "/setactive", "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c" });
-                return L.T("✅ خطة الأداء العالي مفعّلة.", "✅ High performance plan active.");
-            }),
-
-        Tool("🏎️ خطة طاقة: الأداء الأقصى", "🏎️ Power plan: Ultimate",
-            "خطة Ultimate Performance المخفية", "Hidden Ultimate Performance plan",
-            async () =>
-            {
-                string output = await ProcessRunner.RunCaptureAsync("powercfg.exe",
-                    new[] { "/duplicatescheme", "e9a42b02-d5df-448d-aa00-03f14749eb61" });
-                var match = System.Text.RegularExpressions.Regex.Match(output,
-                    "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-                if (match.Success)
-                    await ProcessRunner.RunCaptureAsync("powercfg.exe", new[] { "/setactive", match.Value });
-                return L.T("✅ خطة الأداء الأقصى مفعّلة.", "✅ Ultimate Performance plan active.");
+                int pick = PickOneFromList("خطة الطاقة:", "Power plan:",
+                    new List<string>
+                    {
+                        L.T("متوازنة", "Balanced"),
+                        L.T("أداء عالي", "High performance"),
+                        L.T("الأداء الأقصى", "Ultimate performance")
+                    });
+                if (pick < 0) return L.Cancelled;
+                string guid = pick switch
+                {
+                    0 => "381b4222-f694-41f0-9685-ff5bb260df2e",
+                    1 => "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c",
+                    _ => ""
+                };
+                if (pick == 2)
+                {
+                    string output = await ProcessRunner.RunCaptureAsync(
+                        "powercfg.exe",
+                        new[] { "/duplicatescheme",
+                                "e9a42b02-d5df-448d-aa00-03f14749eb61" });
+                    var match = System.Text.RegularExpressions.Regex.Match(output,
+                        "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+                    if (!match.Success)
+                        return L.T("⚠️ خطة الأداء الأقصى مش متاحة على الجهاز ده.",
+                                   "⚠️ Ultimate Performance is not available on this machine.");
+                    guid = match.Value;
+                }
+                var (exitCode, _) = await ProcessRunner.RunCaptureWithExitAsync(
+                    "powercfg.exe", new[] { "/setactive", guid });
+                return exitCode == 0
+                    ? L.T("✅ خطة الطاقة اتفعّلت.", "✅ Power plan active.")
+                    : L.T("⚠️ خطة الطاقة اترفضت على الجهاز ده.",
+                          "⚠️ The power plan was refused on this machine.");
             }),
 
         Tool("🎮 وضع اللعب: تشغيل/إيقاف", "🎮 Game Mode on/off",
             "تحسين الويندوز للألعاب", "Windows gaming optimization",
             () =>
             {
-                bool enable = Confirm("تشغيل وضع اللعب؟ (لا = إيقافه)", "Enable Game Mode? (No = disable)");
+                int pick = PickOneFromList("وضع اللعب:", "Game Mode:",
+                    new List<string> { L.T("تشغيله", "Enable it"),
+                                       L.T("إيقافه", "Disable it") });
+                if (pick < 0) return Task.FromResult<string?>(L.Cancelled);
+                bool enable = pick == 0;
                 RegistryTools.SetGameMode(enable);
                 return Task.FromResult<string?>(enable
                     ? L.T("✅ وضع اللعب شغال.", "✅ Game Mode on.")
@@ -306,7 +314,11 @@ public partial class MainWindow
             "إيقافه أدق في ألعاب التصويب", "Off is more precise for FPS games",
             () =>
             {
-                bool disable = Confirm("إيقاف تسريع الماوس؟ (لا = تشغيله)", "Disable mouse acceleration? (No = enable)");
+                int pick = PickOneFromList("تسريع الماوس:", "Mouse acceleration:",
+                    new List<string> { L.T("إيقافه", "Disable it"),
+                                       L.T("تشغيله", "Enable it") });
+                if (pick < 0) return Task.FromResult<string?>(L.Cancelled);
+                bool disable = pick == 0;
                 RegistryTools.SetMouseAcceleration(!disable);
                 return Task.FromResult<string?>(L.T(
                     "✅ اتطبق. سجّل خروج ودخول عشان يثبت في كل البرامج.",
@@ -317,17 +329,17 @@ public partial class MainWindow
             "تقليل المؤثرات يسرّع الأجهزة الضعيفة", "Fewer effects speed up weaker PCs",
             () =>
             {
-                bool performance = Confirm("وضع الأداء (مؤثرات أقل)؟ (لا = الافتراضي)",
-                    "Performance mode (fewer effects)? (No = default)");
+                int pick = PickOneFromList("المؤثرات البصرية:", "Visual effects:",
+                    new List<string> { L.T("وضع الأداء", "Performance mode"),
+                                       L.T("الافتراضي", "Default") });
+                if (pick < 0) return Task.FromResult<string?>(L.Cancelled);
+                bool performance = pick == 0;
                 RegistryTools.SetVisualEffectsPerformance(performance);
                 return Task.FromResult<string?>(L.T(
                     "✅ اتطبق. إعادة تشغيل الجهاز تكمّل التطبيق.",
                     "✅ Applied. Restart to fully apply."));
             }),
 
-        Tool("🚀 إعدادات بدء التشغيل", "🚀 Startup settings",
-            "تعطيل البرامج اللي بتبطّأ الإقلاع", "Disable programs that slow boot",
-            () => { ProcessRunner.Launch("ms-settings:startupapps"); return Task.FromResult<string?>(null); }),
 
         Tool("🔥 أعلى البرامج استهلاكاً للرام", "🔥 Top processes by RAM",
             "مين واكل الذاكرة دلوقتي", "Who is eating memory right now",
@@ -348,8 +360,11 @@ public partial class MainWindow
             async () =>
             {
                 if (!RequireAdmin()) return null;
-                bool off = Confirm("إيقاف الإسبات وتحرير مساحته؟ (لا = تشغيله)",
-                    "Turn hibernate off and free its space? (No = turn on)");
+                int pick = PickOneFromList("الإسبات:", "Hibernate:",
+                    new List<string> { L.T("إيقافه وتحرير مساحته", "Turn off and free space"),
+                                       L.T("تشغيله", "Turn on") });
+                if (pick < 0) return L.Cancelled;
+                bool off = pick == 0;
                 await ProcessRunner.RunCaptureAsync("powercfg.exe",
                     new[] { "/hibernate", off ? "off" : "on" });
                 return off

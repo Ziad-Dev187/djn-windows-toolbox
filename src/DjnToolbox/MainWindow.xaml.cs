@@ -606,6 +606,40 @@ public partial class MainWindow : Window
     }
 
 
+    public string? AskPassword(string arabic, string english)
+    {
+        var input = new PasswordBox { Margin = new Thickness(0, 0, 0, 12), MinWidth = 340 };
+        var ok = new Button { Content = L.T("تمام", "OK"), IsDefault = true, MinWidth = 80, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = L.T("إلغاء", "Cancel"), IsCancel = true, MinWidth = 80 };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        var stack = new StackPanel { Margin = new Thickness(16) };
+        stack.Children.Add(new TextBlock
+        {
+            Text = L.T(arabic, english),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 10),
+            Foreground = Brushes.White
+        });
+        stack.Children.Add(input);
+        stack.Children.Add(buttons);
+        var dialog = new Window
+        {
+            Title = L.T("إدخال", "Input"),
+            Content = stack,
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ResizeMode = ResizeMode.NoResize,
+            Background = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x2A)),
+            FlowDirection = FlowDirection
+        };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        input.Focus();
+        return dialog.ShowDialog() == true ? input.Password : null;
+    }
+
     /// <summary>Category of an app by its leading emoji (library naming).</summary>
     private static string AppCategory(string name)
     {

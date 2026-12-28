@@ -27,7 +27,15 @@ public partial class MainWindow
                 var lines = new List<string>();
                 InternalTools.FlushDns();
                 lines.Add(L.T("✅ اتمسح كاش DNS داخلياً.", "✅ DNS cache flushed internally."));
-                lines.Add(InternalTools.ProxyInfo());
+                string proxy = InternalTools.ProxyInfo();
+                lines.Add(proxy);
+                if (proxy.Contains("⚠️")
+                    && Confirm("تعطيل البروكسي دلوقتي؟", "Disable the proxy now?"))
+                {
+                    InternalTools.DisableProxy();
+                    lines.Add(L.T("✅ البروكسي اتعطّل. أعد تشغيل المتصفح.",
+                                  "✅ Proxy disabled. Restart your browser."));
+                }
                 foreach (string host in new[] { "8.8.8.8", "1.1.1.1", "google.com" })
                     lines.Add(await NetworkTools.PingSummaryAsync(host));
                 try
@@ -43,9 +51,6 @@ public partial class MainWindow
                 return Lines(lines);
             }),
 
-        Tool("🔁 هل الجهاز محتاج إعادة تشغيل؟", "🔁 Pending restart check",
-            "تحديثات أو تثبيتات معلقة", "Pending updates or installs",
-            () => Heavy(() => InternalTools.PendingReboot())),
 
         Tool("📦 أكبر البرامج حجماً", "📦 Largest installed apps",
             "مين واكل مساحة القرص من البرامج", "Which apps eat your disk space",
@@ -185,21 +190,6 @@ public partial class MainWindow
 
         private List<ToolItem> NetworkExtraTools() => new()
     {
-        Tool("🕸️ فحص وإصلاح البروكسي", "🕸️ Proxy check & fix",
-            "بروكسي خبيث بيخطف اتصالك؟", "Is a malicious proxy hijacking your connection?",
-            () =>
-            {
-                string info = InternalTools.ProxyInfo();
-                SetOutput(info);
-                if (info.Contains("⚠️") && Confirm("تعطيل البروكسي دلوقتي؟", "Disable the proxy now?"))
-                {
-                    InternalTools.DisableProxy();
-                    return Task.FromResult<string?>(L.T(
-                        "✅ البروكسي اتعطّل. أعد تشغيل المتصفح.",
-                        "✅ Proxy disabled. Restart your browser."));
-                }
-                return Task.FromResult<string?>(null);
-            })
     };
 
         private List<ToolItem> SecurityExtraTools() => new()
@@ -222,10 +212,6 @@ public partial class MainWindow
 
         private List<ToolItem> SystemExtraTools() => new()
     {
-        Tool("🔋 صحة البطارية الحقيقية", "🔋 Real battery health",
-            "السعة الحالية مقارنة بالتصميمية — داخلياً",
-            "Current capacity vs designed — internally",
-            () => Heavy(() => InternalTools.BatteryHealth())),
 
         Tool("🚨 أخطاء النظام آخر 7 أيام", "🚨 System errors, last 7 days",
             "أهم مصادر الأخطاء الحرجة من سجل الأحداث",
@@ -281,24 +267,6 @@ public partial class MainWindow
 
     private List<ToolItem> UtilitiesExtraTools() => new()
     {
-        Tool("📷 لقطة شاشة كاملة داخلية", "📷 Full screenshot (internal)",
-            "حفظ الشاشة كلها PNG على سطح المكتب", "Save the whole screen as PNG to Desktop",
-            async () =>
-            {
-                string dest = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-                    $"screenshot-{DateTime.Now:yyyyMMdd-HHmmss}.png");
-                await Task.Run(() =>
-                {
-                    int width = GetSystemMetrics(SmCxScreen);
-                    int height = GetSystemMetrics(SmCyScreen);
-                    using var bitmap = new Bitmap(width, height);
-                    using var graphics = Graphics.FromImage(bitmap);
-                    graphics.CopyFromScreen(0, 0, 0, 0, new Size(width, height));
-                    bitmap.Save(dest, ImageFormat.Png);
-                });
-                return L.T($"✅ اللقطة على سطح المكتب: {dest}", $"✅ Screenshot on Desktop: {dest}");
-            }),
 
         Tool("🔳 مولّد QR Code", "🔳 QR code generator",
             "حوّل أي نص أو رابط لصورة QR — داخلياً بالكامل",

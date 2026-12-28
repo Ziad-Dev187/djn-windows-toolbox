@@ -54,49 +54,7 @@ public partial class MainWindow
                     $"✅ Maintenance done. Freed {SystemInfo.FormatBytes(freed)} + Recycle Bin empty + DNS flushed. Health now: {SystemInfo.HealthScore()}/100");
             }),
 
-        Tool("🩺 تقرير صحة ذكي", "🩺 Smart health report",
-            "تشخيص شامل: مساحة ورام وبدء تشغيل وتعريفات وحماية",
-            "Full diagnosis: space, RAM, startup, drivers, protection",
-            () => Heavy(() =>
-            {
-                var lines = new List<string> { L.HealthScore(SystemInfo.HealthScore()), "" };
-                var sys = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");
-                double freePct = 100.0 * sys.AvailableFreeSpace / sys.TotalSize;
-                lines.Add($"{(freePct < 10 ? "⚠️" : "✅")} {L.T("مساحة قرص النظام الفاضية", "System drive free")}: {freePct:N1}%");
-                var (ramPct, _, _) = SystemInfo.RamUsage();
-                lines.Add($"{(ramPct > 85 ? "⚠️" : "✅")} {L.T("استهلاك الرام", "RAM usage")}: {ramPct}%");
-                long temp = CleanupTools.FolderSize(CleanupTools.UserTemp);
-                lines.Add($"{(temp > 1024L * 1024 * 1024 ? "⚠️" : "✅")} {L.T("ملفات مؤقتة", "Temp files")}: {SystemInfo.FormatBytes(temp)}");
-                int startup = WmiTools.StartupItems().Count;
-                lines.Add($"{(startup > 15 ? "⚠️" : "✅")} {L.T("برامج بدء التشغيل", "Startup programs")}: {startup}");
-                int problems = WmiTools.ProblemDevices().Count;
-                lines.Add($"{(problems > 0 ? "⚠️" : "✅")} {L.T("مشاكل تعريفات", "Driver problems")}: {problems}");
-                lines.Add("");
-                lines.Add(WmiTools.DefenderStatus());
-                lines.Add("");
-                lines.Add(L.T("💡 الصيانة الشاملة بضغطة واحدة تصلح أغلب التحذيرات دي.",
-                              "💡 One-click maintenance fixes most of these warnings."));
-                return Lines(lines);
-            })),
 
-        Tool("🎮 وضع تعزيز الألعاب", "🎮 Gaming boost mode",
-            "خطة أداء قصوى + وضع اللعب + تحرير رام",
-            "Ultimate power plan + Game Mode + free RAM",
-            async () =>
-            {
-                if (!Confirm("تفعيل وضع تعزيز الألعاب؟", "Enable gaming boost mode?"))
-                    return L.Cancelled;
-                RegistryTools.SetGameMode(true);
-                string output = await ProcessRunner.RunCaptureAsync("powercfg.exe",
-                    new[] { "/duplicatescheme", "e9a42b02-d5df-448d-aa00-03f14749eb61" });
-                var match = Regex.Match(output,
-                    "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-                if (match.Success)
-                    await ProcessRunner.RunCaptureAsync("powercfg.exe", new[] { "/setactive", match.Value });
-                int trimmed = await Task.Run(FreeWorkingSets);
-                return L.T($"🎮 وضع الألعاب شغال. اتحررت رام من {trimmed} عملية. استمتع!",
-                           $"🎮 Gaming boost on. Trimmed RAM from {trimmed} processes. Enjoy!");
-            }),
 
         Tool("🧠 تحرير الرام", "🧠 Free up RAM",
             "تقليص ذاكرة العمليات الخاملة", "Trim idle processes' memory",
@@ -110,52 +68,7 @@ public partial class MainWindow
                            $"✅ Trimmed {trimmed} processes. RAM usage: {before}% → {after}%");
             }),
 
-        Tool("💾 نسخ احتياطي لمجلداتك المهمة", "💾 Back up your important folders",
-            "سطح المكتب والمستندات والصور في ملفات ZIP",
-            "Desktop, Documents and Pictures as ZIP files",
-            async () =>
-            {
-                string? dest = PickFolder("مكان حفظ النسخ الاحتياطية", "Where to save backups");
-                if (dest == null) return null;
-                Log(L.Working);
-                return await Task.Run(() =>
-                {
-                    var folders = new[]
-                    {
-                        Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-                        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                        Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)
-                    };
-                    var lines = new List<string>();
-                    foreach (string folder in folders.Where(Directory.Exists))
-                    {
-                        try
-                        {
-                            string zip = FileTools.BackupFolderToZip(folder, dest);
-                            lines.Add($"✅ {Path.GetFileName(folder)}: {SystemInfo.FormatBytes(new FileInfo(zip).Length)}");
-                        }
-                        catch (Exception ex)
-                        {
-                            lines.Add($"⚠️ {Path.GetFileName(folder)}: {ex.Message}");
-                        }
-                    }
-                    return Lines(lines);
-                });
-            }),
 
-        Tool("🧾 نسخة احتياطية من الريجستري", "🧾 Registry backup",
-            "تصدير إعدادات المستخدم لملف استرجاع", "Export user settings to a restore file",
-            async () =>
-            {
-                string path = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
-                    $"registry-backup-{DateTime.Now:yyyyMMdd-HHmm}.reg");
-                await ProcessRunner.RunCaptureAsync("reg.exe",
-                    new[] { "export", @"HKCU", path, "/y" }, timeoutSeconds: 300);
-                return File.Exists(path)
-                    ? L.T($"✅ النسخة على سطح المكتب: {path}", $"✅ Backup on Desktop: {path}")
-                    : L.T("⚠️ تعذر التصدير.", "⚠️ Export failed.");
-            }),
 
         Tool("🧩 نسخة احتياطية من التعريفات", "🧩 Driver backup",
             "تصدير كل التعريفات لمجلد (مسؤول)", "Export all drivers to a folder (admin)",
@@ -199,28 +112,6 @@ public partial class MainWindow
                 });
             }),
 
-        Tool("⏰ صيانة أسبوعية مجدولة", "⏰ Weekly maintenance reminder",
-            "الأداة تفتح كل جمعة 6 مساءً للصيانة", "Open the toolbox every Friday 6 PM",
-            async () =>
-            {
-                string exe = Environment.ProcessPath ?? "Djn.exe";
-                bool create = Confirm("إنشاء مهمة أسبوعية؟ (لا = حذفها)",
-                    "Create the weekly task? (No = delete it)");
-                if (create)
-                {
-                    await ProcessRunner.RunCaptureAsync("schtasks.exe", new[]
-                    {
-                        "/create", "/tn", "Djn Weekly Maintenance",
-                        "/tr", $"\"{exe}\"", "/sc", "WEEKLY", "/d", "FRI", "/st", "18:00", "/f"
-                    });
-                    return L.T("✅ المهمة اتعملت: كل جمعة 6 مساءً.", "✅ Task created: every Friday 6 PM.");
-                }
-                await ProcessRunner.RunCaptureAsync("schtasks.exe", new[]
-                {
-                    "/delete", "/tn", "Djn Weekly Maintenance", "/f"
-                });
-                return L.T("✅ المهمة اتحذفت.", "✅ Task deleted.");
-            }),
 
         Tool("☠️ إنهاء عملية بالاسم", "☠️ Kill process by name",
             "إغلاق برنامج عالق — العمليات النظامية محمية",
@@ -330,19 +221,7 @@ public partial class MainWindow
                     "SystemUsesLightTheme", enabled ? 0 : 1, RegistryValueKind.DWord);
             }),
 
-        ToggleTool("📄 إظهار امتدادات الملفات", "📄 Show file extensions",
-            "حماية من ملفات متنكرة", "Protection against disguised files",
-            "إظهار الامتدادات؟ (لا = إخفاؤها)", "Show extensions? (No = hide)",
-            show => RegistryTools.Set(RegistryHive.CurrentUser,
-                @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
-                "HideFileExt", show ? 0 : 1, RegistryValueKind.DWord)),
 
-        ToggleTool("👁️ إظهار الملفات المخفية", "👁️ Show hidden files",
-            "للمستخدمين المتقدمين", "For advanced users",
-            "إظهار المخفي؟ (لا = إخفاؤه)", "Show hidden? (No = hide)",
-            show => RegistryTools.Set(RegistryHive.CurrentUser,
-                @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
-                "Hidden", show ? 1 : 2, RegistryValueKind.DWord)),
 
         ToggleTool("🎞️ شفافية الواجهة", "🎞️ UI transparency",
             "إيقافها يوفر موارد", "Turning it off saves resources",
@@ -366,19 +245,6 @@ public partial class MainWindow
                     "✅ اتطبق. أعد تشغيل الجهاز.", "✅ Applied. Restart the PC."));
             }),
 
-        Tool("📏 مسارات طويلة Long Paths", "📏 Long paths support",
-            "إلغاء حد 260 حرف لمسارات الملفات (مسؤول)",
-            "Remove the 260-char path limit (admin)",
-            () =>
-            {
-                if (!RequireAdmin()) return Task.FromResult<string?>(null);
-                RegistryTools.Set(RegistryHive.LocalMachine,
-                    @"SYSTEM\CurrentControlSet\Control\FileSystem",
-                    "LongPathsEnabled", 1, RegistryValueKind.DWord);
-                return Task.FromResult<string?>(L.T(
-                    "✅ المسارات الطويلة مفعّلة بعد إعادة التشغيل.",
-                    "✅ Long paths enabled after restart."));
-            })
     };
 
     private ToolItem ToggleTool(string ar, string en, string descAr, string descEn,
@@ -480,21 +346,6 @@ public partial class MainWindow
                     : Lines(lines);
             })),
 
-        Tool("📝 فحص ملف Hosts", "📝 Hosts file check",
-            "تحويلات مشبوهة لمواقع؟", "Suspicious site redirects?",
-            () => Heavy(() =>
-            {
-                string hosts = Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts");
-                var entries = File.ReadAllLines(hosts)
-                    .Select(l => l.Trim())
-                    .Where(l => l.Length > 0 && !l.StartsWith('#'))
-                    .ToList();
-                return entries.Count == 0
-                    ? L.T("✅ ملف Hosts نضيف، مفيش تحويلات.", "✅ Hosts file is clean, no redirects.")
-                    : L.T("⚠️ تحويلات موجودة — راجعها لو مش انت اللي عملتها:\n",
-                          "⚠️ Redirect entries found — review them if you did not add them:\n")
-                      + Lines(entries);
-            })),
 
         Tool("🎥 خصوصية الكاميرا والمايك", "🎥 Camera & mic privacy",
             "مين يقدر يستخدمهم من البرامج", "Which apps can use them",
@@ -642,7 +493,8 @@ public partial class MainWindow
                 var parts = input?.Split('-');
                 if (parts == null || parts.Length != 2
                     || !int.TryParse(parts[0], out int min)
-                    || !int.TryParse(parts[1], out int max) || max <= min)
+                    || !int.TryParse(parts[1], out int max) || max <= min
+                    || max == int.MaxValue)
                     return Task.FromResult<string?>(L.T("⚠️ صيغة غير صالحة.", "⚠️ Invalid format."));
                 int value = RandomNumberGenerator.GetInt32(min, max + 1);
                 return Task.FromResult<string?>($"🎲 {value}");
