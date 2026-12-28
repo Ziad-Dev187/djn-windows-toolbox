@@ -69,17 +69,53 @@ public static class CleanupTools
 
     public static long FolderSize(string path)
     {
-        if (!Directory.Exists(path)) return 0;
+        if (!Directory.Exists(path) || IsReparse(path)) return 0;
         long total = 0;
-        try
+        var stack = new Stack<string>();
+        stack.Push(path);
+        while (stack.Count > 0)
         {
-            foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+            string current = stack.Pop();
+            try
             {
-                try { total += new FileInfo(file).Length; } catch { /* locked/vanished */ }
+                foreach (string file in Directory.EnumerateFiles(current))
+                {
+                    try
+                    {
+                        if (!IsReparse(file)) total += new FileInfo(file).Length;
+                    }
+                    catch { /* locked/vanished */ }
+                }
+                foreach (string dir in Directory.EnumerateDirectories(current))
+                    if (!IsReparse(dir)) stack.Push(dir);
             }
+            catch { /* access denied on some subfolders */ }
         }
-        catch { /* access denied on some subfolders */ }
         return total;
+    }
+
+    private static bool IsReparse(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch { return true; }
+    }
+
+    private static void DeleteContents(string dir)
+    {
+        foreach (string entry in Directory.EnumerateFileSystemEntries(dir))
+        {
+            try
+            {
+                if (IsReparse(entry)) continue; // never follow or remove links
+                if ((File.GetAttributes(entry) & FileAttributes.Directory) != 0)
+                {
+                    DeleteContents(entry);
+                    Directory.Delete(entry, recursive: false);
+                }
+                else File.Delete(entry);
+            }
+            catch { /* in use by a running program; skip */ }
+        }
     }
 
     /// <summary>Delete contents of an allow-listed cache folder. The
@@ -96,21 +132,12 @@ public static class CleanupTools
             throw new InvalidOperationException(
                 "Refusing to clean a path outside the allow-list: " + full);
         if (!Directory.Exists(full)) return 0;
+        if (IsReparse(full))
+            throw new InvalidOperationException(
+                "Refusing to clean through a link: " + full);
 
         long before = FolderSize(full);
-        foreach (var entry in Directory.EnumerateFileSystemEntries(full))
-        {
-            try
-            {
-                var attrs = File.GetAttributes(entry);
-                if ((attrs & FileAttributes.ReparsePoint) != 0) continue; // never follow links
-                if ((attrs & FileAttributes.Directory) != 0)
-                    Directory.Delete(entry, recursive: true);
-                else
-                    File.Delete(entry);
-            }
-            catch { /* in use by a running program; skip */ }
-        }
+        DeleteContents(full);
         long after = FolderSize(full);
         return Math.Max(0, before - after);
     }
@@ -159,6 +186,7 @@ public static class CleanupTools
         }
         AddChromium("Chrome", Path.Combine(local, "Google", "Chrome", "User Data"));
         AddChromium("Edge", Path.Combine(local, "Microsoft", "Edge", "User Data"));
+        AddChromium("Brave", Path.Combine(local, "BraveSoftware", "Brave-Browser", "User Data"));
         string firefox = Path.Combine(local, "Mozilla", "Firefox", "Profiles");
         if (Directory.Exists(firefox))
         {

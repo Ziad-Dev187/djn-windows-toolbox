@@ -13,16 +13,18 @@ public static class PresetEngine
         string DescAr, string DescEn, IReadOnlyList<Entry> Entries);
 
     public sealed record Entry(string LabelAr, string LabelEn,
-        RegistryHive Hive, string Key, string Value, int Target);
+        RegistryHive Hive, string Key, string Value, int Target,
+        bool IsString = false);
 
     private sealed record Snapshot(string PresetId, DateTime AppliedAt,
         List<SavedValue> Values);
 
     private sealed record SavedValue(string Hive, string Key, string Value,
-        bool Existed, int? Previous);
+        bool Existed, string? Previous);
 
     private static Entry E(string ar, string en, RegistryHive hive,
-        string key, string value, int target) => new(ar, en, hive, key, value, target);
+        string key, string value, int target, bool isString = false) =>
+        new(ar, en, hive, key, value, target, isString);
 
     public static IReadOnlyList<Preset> All { get; } = new[]
     {
@@ -72,9 +74,9 @@ public static class PresetEngine
                 E("أولوية الألعاب في المعالج", "Game CPU priority", RegistryHive.LocalMachine,
                     @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games", "GPU Priority", 8),
                 E("إيقاف تسارع الفأرة", "Disable mouse acceleration", RegistryHive.CurrentUser,
-                    @"Control Panel\Mouse", "MouseSpeed", 0),
+                    @"Control Panel\Mouse", "MouseSpeed", 0, true),
                 E("تشغيل Num Lock عند الإقلاع", "Num Lock on at startup", RegistryHive.CurrentUser,
-                    @"Control Panel\Keyboard", "InitialKeyboardIndicators", 2),
+                    @"Control Panel\Keyboard", "InitialKeyboardIndicators", 2, true),
                 E("المسارات الطويلة للملفات", "Long file paths", RegistryHive.LocalMachine,
                     @"SYSTEM\CurrentControlSet\Control\FileSystem", "LongPathsEnabled", 1)
             }),
@@ -104,7 +106,7 @@ public static class PresetEngine
                 E("أولوية ألعاب افتراضية", "Default game CPU priority", RegistryHive.LocalMachine,
                     @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games", "GPU Priority", 0),
                 E("تشغيل تسارع الفأرة", "Enable mouse acceleration", RegistryHive.CurrentUser,
-                    @"Control Panel\Mouse", "MouseSpeed", 1)
+                    @"Control Panel\Mouse", "MouseSpeed", 1, true)
             })
     };
 
@@ -118,12 +120,24 @@ public static class PresetEngine
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "DjnToolbox", "preset-undo.json");
 
-    private static int? ReadValue(Entry entry)
+    private static string? ReadValue(Entry entry)
     {
         using var baseKey = RegistryKey.OpenBaseKey(entry.Hive, RegistryView.Registry64);
         using var sub = baseKey.OpenSubKey(entry.Key);
         object? value = sub?.GetValue(entry.Value);
-        return value == null ? null : Convert.ToInt32(value);
+        return value?.ToString();
+    }
+
+    private static void WriteValue(Entry entry, string? value)
+    {
+        using var baseKey = RegistryKey.OpenBaseKey(entry.Hive, RegistryView.Registry64);
+        using var sub = baseKey.CreateSubKey(entry.Key);
+        if (value == null)
+            sub.DeleteValue(entry.Value, throwOnMissingValue: false);
+        else if (entry.IsString)
+            sub.SetValue(entry.Value, value, RegistryValueKind.String);
+        else
+            sub.SetValue(entry.Value, int.Parse(value), RegistryValueKind.DWord);
     }
 
     public static string Preview(Preset preset)
@@ -136,9 +150,9 @@ public static class PresetEngine
         };
         foreach (var entry in preset.Entries)
         {
-            int? current = ReadValue(entry);
-            string now = current?.ToString() ?? L.T("غير موجودة", "not set");
-            string state = current == entry.Target
+            string? current = ReadValue(entry);
+            string now = current ?? L.T("غير موجودة", "not set");
+            string state = current == entry.Target.ToString()
                 ? L.T("مطبقة بالفعل", "already applied")
                 : L.T($"هتتغير من {now} إلى {entry.Target}",
                       $"will change from {now} to {entry.Target}");
@@ -176,18 +190,30 @@ public static class PresetEngine
         bool restorePoint = TryCreateRestorePoint("Djn preset: " + preset.Id);
         var snapshot = new Snapshot(preset.Id, DateTime.Now, preset.Entries.Select(e =>
         {
-            int? previous = ReadValue(e);
+            string? previous = ReadValue(e);
             return new SavedValue(e.Hive.ToString(), e.Key, e.Value,
-                previous.HasValue, previous);
+                previous != null, previous);
         }).ToList());
         Directory.CreateDirectory(Path.GetDirectoryName(SnapshotPath)!);
         File.WriteAllText(SnapshotPath, JsonSerializer.Serialize(snapshot));
 
-        foreach (var entry in preset.Entries)
+        try
         {
-            using var baseKey = RegistryKey.OpenBaseKey(entry.Hive, RegistryView.Registry64);
-            using var sub = baseKey.CreateSubKey(entry.Key);
-            sub.SetValue(entry.Value, entry.Target, RegistryValueKind.DWord);
+            foreach (var entry in preset.Entries)
+                WriteValue(entry, entry.Target.ToString());
+        }
+        catch
+        {
+            // Roll back partial applies from the snapshot just saved.
+            foreach (var saved in snapshot.Values)
+            {
+                var entry = preset.Entries.First(e =>
+                    e.Hive.ToString() == saved.Hive && e.Key == saved.Key
+                    && e.Value == saved.Value);
+                try { WriteValue(entry, saved.Existed ? saved.Previous : null); }
+                catch { /* keep rolling back the rest */ }
+            }
+            throw;
         }
         return L.T(
             $"✅ اتطبق بريسيت «{preset.TitleAr}» ({preset.Entries.Count} إعداد). " +
@@ -215,17 +241,23 @@ public static class PresetEngine
         var snapshot = LoadSnapshot()
             ?? throw new InvalidOperationException(L.T(
                 "مفيش بريسيت محفوظ للاسترجاع.", "No saved preset to undo."));
+        // The snapshot file is user-writable, so only values that belong
+        // to the named preset may ever be written back.
+        var preset = Find(snapshot.PresetId)
+            ?? throw new InvalidOperationException("Saved preset is not known.");
+        if (snapshot.Values.Count > preset.Entries.Count)
+            throw new InvalidOperationException("Saved preset snapshot is invalid.");
+        var seen = new HashSet<string>();
         foreach (var saved in snapshot.Values)
         {
-            if (!Enum.TryParse<RegistryHive>(saved.Hive, out var hive)
-                || hive is not (RegistryHive.CurrentUser or RegistryHive.LocalMachine))
-                throw new InvalidOperationException("Saved preset hive is not allowed.");
-            using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
-            using var sub = baseKey.CreateSubKey(saved.Key);
-            if (saved.Existed && saved.Previous.HasValue)
-                sub.SetValue(saved.Value, saved.Previous.Value, RegistryValueKind.DWord);
-            else
-                sub.DeleteValue(saved.Value, throwOnMissingValue: false);
+            var entry = preset.Entries.FirstOrDefault(e =>
+                e.Hive.ToString() == saved.Hive && e.Key == saved.Key
+                && e.Value == saved.Value);
+            if (entry == null || !seen.Add(saved.Hive + "|" + saved.Key + "|" + saved.Value)
+                || (saved.Existed && (saved.Previous == null
+                    || (!entry.IsString && !int.TryParse(saved.Previous, out _)))))
+                throw new InvalidOperationException("Saved preset snapshot is invalid.");
+            WriteValue(entry, saved.Existed ? saved.Previous : null);
         }
         File.Delete(SnapshotPath);
         return L.T("✅ اترجعت الإعدادات لما قبل آخر بريسيت. بعض التعديلات تحتاج تسجيل خروج أو إعادة تشغيل.",

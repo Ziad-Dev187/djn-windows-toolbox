@@ -46,10 +46,7 @@ public static class ProcessRunner
             Path.Combine(windows, "SysWOW64"),
             windows,
             Path.Combine(programFiles, "Windows Defender"),
-            Path.Combine(programFiles, "NVIDIA Corporation"),
-            Path.Combine(Environment.GetFolderPath(
-                Environment.SpecialFolder.LocalApplicationData),
-                "Microsoft", "WindowsApps")
+            Path.Combine(programFiles, "NVIDIA Corporation")
         };
     }
 
@@ -73,9 +70,12 @@ public static class ProcessRunner
         if (Path.IsPathRooted(exe))
         {
             string full = Path.GetFullPath(exe);
-            if (!IsInAllowedDir(full) || !File.Exists(full))
+            bool wingetAlias = name.Equals("winget.exe", StringComparison.OrdinalIgnoreCase)
+                && IsWindowsAppsAlias(full);
+            if ((!IsInAllowedDir(full) && !wingetAlias) || !File.Exists(full))
                 throw new InvalidOperationException(
                     $"Executable path not allowed: {full}");
+            if (wingetAlias) VerifyMicrosoft(full);
             return full;
         }
         // Bare name: look only in the known system locations, in order.
@@ -88,9 +88,6 @@ public static class ProcessRunner
             Path.Combine(Environment.SystemDirectory, name),
             Path.Combine(windows, "SysWOW64", name),
             Path.Combine(windows, name),
-            Path.Combine(Environment.GetFolderPath(
-                Environment.SpecialFolder.LocalApplicationData),
-                "Microsoft", "WindowsApps", name),
             Path.Combine(programFiles, "NVIDIA Corporation", "NVSMI", name)
         };
         if (name.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase))
@@ -98,8 +95,39 @@ public static class ProcessRunner
                 "WindowsPowerShell", "v1.0", name));
         foreach (string candidate in candidates)
             if (File.Exists(candidate)) return candidate;
+        // winget ships as a per-user app-execution alias. It is the one
+        // user-writable location we accept, and only when Microsoft
+        // signed the file found there.
+        if (name.Equals("winget.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            string alias = Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData),
+                "Microsoft", "WindowsApps", name);
+            if (File.Exists(alias))
+            {
+                VerifyMicrosoft(alias);
+                return alias;
+            }
+        }
         throw new InvalidOperationException(
             $"{name} was not found in the Windows system folders.");
+    }
+
+    private static bool IsWindowsAppsAlias(string fullPath)
+    {
+        string dir = Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData),
+            "Microsoft", "WindowsApps");
+        return string.Equals(Path.GetDirectoryName(fullPath), dir,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void VerifyMicrosoft(string path)
+    {
+        string publisher = VerifyAuthenticode(path);
+        if (!publisher.Contains("Microsoft", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                $"Refusing to run {Path.GetFileName(path)} signed by \"{publisher}\".");
     }
 
     /// <summary>Launch an installer the app itself downloaded into the
@@ -216,17 +244,22 @@ public static class ProcessRunner
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start " + exe);
-        var stdoutTask = proc.StandardOutput.ReadToEndAsync();
-        var stderrTask = proc.StandardError.ReadToEndAsync();
+        using var readCts = new CancellationTokenSource();
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync(readCts.Token);
+        var stderrTask = proc.StandardError.ReadToEndAsync(readCts.Token);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
         try { await proc.WaitForExitAsync(cts.Token); }
         catch (OperationCanceledException)
         {
             try { proc.Kill(entireProcessTree: true); } catch { /* already gone */ }
+            readCts.Cancel();
             throw new TimeoutException($"{exe} timed out after {timeoutSeconds}s");
         }
-        string output = (await stdoutTask).Trim();
-        string error = (await stderrTask).Trim();
+        // A child that inherited the pipes must not hang us after exit.
+        readCts.CancelAfter(TimeSpan.FromSeconds(5));
+        string output = "", error = "";
+        try { output = (await stdoutTask).Trim(); } catch { /* pipe held open */ }
+        try { error = (await stderrTask).Trim(); } catch { /* pipe held open */ }
         string combined = string.IsNullOrEmpty(error)
             ? output : output + Environment.NewLine + error;
         return (proc.ExitCode, combined);
