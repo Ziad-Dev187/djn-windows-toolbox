@@ -51,11 +51,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Catalog.Gaming.cs" />
-    <Compile Remove="Catalog.PerformancePlus.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <AssemblyMetadata Include="Origin" Value="78c2ec0c8cb7ae9030e4035b7fa522ab" />
   </ItemGroup>
 </Project>
