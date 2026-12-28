@@ -91,7 +91,7 @@ public partial class MainWindow
         string names = string.Join(", ", pack.Ids);
         if (!Confirm($"تثبيت حزمة «{pack.NameAr}»؟\n{names}",
                      $"Install the \"{pack.NameEn}\" pack?\n{names}"))
-            return L.Cancelled;
+            return L.T("⏭️ اتخطت الخطوة دي.", "⏭️ This step was skipped.");
 
         var results = new List<string> { L.T($"📦 حزمة {pack.NameAr}:", $"📦 {pack.NameEn}:") };
         for (int i = 0; i < pack.Ids.Length; i++)
@@ -140,7 +140,7 @@ public partial class MainWindow
             return preview + "\n\n" + L.NeedAdmin;
         if (!Confirm(preview + "\n\nتطبيق البريسيت ده؟",
                      preview + "\n\nApply this preset?"))
-            return L.Cancelled;
+            return L.T("⏭️ اتخطت الخطوة دي.", "⏭️ This step was skipped.");
         return await Task.Run(() => PresetEngine.Apply(preset));
     }
 }

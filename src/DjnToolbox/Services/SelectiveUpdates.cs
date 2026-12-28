@@ -79,21 +79,26 @@ public static partial class SelectiveUpdates
 
     public static async Task<(bool Ok, string Line)> UpgradeAsync(Update update)
     {
-        if (!IdPattern().IsMatch(update.Id))
+        if (!IdPattern().IsMatch(update.Id)
+            || (update.Source.Length > 0 && !IdPattern().IsMatch(update.Source)))
             return (false, $"⚠️ {update.Name}: " + L.T(
                 "معرف winget غير صالح، اترفض.", "invalid winget ID, refused."));
         try
         {
+            var args = new List<string>
+            {
+                "upgrade", "--id", update.Id, "--exact",
+                "--accept-source-agreements",
+                "--accept-package-agreements",
+                "--disable-interactivity"
+            };
+            if (update.Source.Length > 0)
+            {
+                args.Add("--source");
+                args.Add(update.Source);
+            }
             var (exitCode, output) = await ProcessRunner.RunCaptureWithExitAsync(
-                "winget.exe",
-                new[]
-                {
-                    "upgrade", "--id", update.Id, "--exact",
-                    "--accept-source-agreements",
-                    "--accept-package-agreements",
-                    "--disable-interactivity"
-                },
-                timeoutSeconds: 1800);
+                "winget.exe", args.ToArray(), timeoutSeconds: 1800);
             string tail = output.Split('\n')
                 .Select(l => l.Trim())
                 .LastOrDefault(l => l.Length > 0) ?? "";

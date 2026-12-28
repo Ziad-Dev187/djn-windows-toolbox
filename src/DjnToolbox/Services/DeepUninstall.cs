@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace DjnToolbox.Services;
@@ -105,18 +106,31 @@ public static class DeepUninstall
             throw new InvalidOperationException("Empty uninstall command.");
         string exe = tokens[0].Trim('"');
         string[] args = tokens.Skip(1).ToArray();
+        // Common unquoted form: C:\Program Files\App\uninstall.exe /S
+        if (!raw.StartsWith("\"") && !File.Exists(exe))
+        {
+            int end = raw.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+            if (end > 0)
+            {
+                string candidate = raw[..(end + 4)].Trim();
+                if (File.Exists(candidate))
+                {
+                    exe = candidate;
+                    args = Tokenize(raw[(end + 4)..].Trim()).ToArray();
+                }
+            }
+        }
 
         if (Path.GetFileName(exe).Equals("msiexec.exe", StringComparison.OrdinalIgnoreCase)
             || exe.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
         {
-            string? guid = args.Select(a => a.Trim())
-                .FirstOrDefault(a => Guid.TryParse(
-                    a.TrimStart('/', 'x', 'X', '{', '}'), out _)
-                    || Guid.TryParse(a, out _));
+            var guidMatch = Regex.Match(raw,
+                @"\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}");
+            string? guid = guidMatch.Success ? guidMatch.Value : null;
             string msi = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
             if (guid != null)
             {
-                string clean = "{" + Guid.Parse(guid.TrimStart('/', 'x', 'X')).ToString() + "}";
+                string clean = "{" + Guid.Parse(guid).ToString() + "}";
                 return (msi, new[] { "/x", clean, "/norestart" },
                     $"msiexec.exe /x {clean} /norestart");
             }
@@ -136,6 +150,10 @@ public static class DeepUninstall
             throw new InvalidOperationException(L.T(
                 "أداة إلغاء التثبيت المسجلة مش ملف EXE واضح، فمش هنشغلها.",
                 "The registered uninstaller is not a clear EXE, so it will not be run."));
+        if (!Path.IsPathRooted(exe))
+            throw new InvalidOperationException(L.T(
+                "مسار أداة إلغاء التثبيت نسبي، فمش هنشغله.",
+                "The uninstaller path is relative, so it will not be run."));
         string fullExe = Path.GetFullPath(exe);
         if (!File.Exists(fullExe))
             throw new InvalidOperationException(L.T(
@@ -144,6 +162,30 @@ public static class DeepUninstall
             throw new InvalidOperationException(L.T(
                 "ملف إلغاء التثبيت رابط مختصر، فمش هنشغله.",
                 "The uninstaller is a reparse point, so it will not be run."));
+        // A planted HKCU entry must not point an elevated Djn at an
+        // arbitrary download: the uninstaller has to live with the app
+        // or in a normal program location.
+        string[] allowedRoots =
+        {
+            app.InstallLocation,
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            Environment.SystemDirectory
+        };
+        bool located = allowedRoots.Where(r => r.Trim().Length > 0).Any(r =>
+        {
+            string root = Canonical(r);
+            return fullExe.Equals(root, StringComparison.OrdinalIgnoreCase)
+                || fullExe.StartsWith(root + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase);
+        });
+        if (!located)
+            throw new InvalidOperationException(L.T(
+                "أداة إلغاء التثبيت بره مكان البرنامج والمجلدات المعتادة، فمش هنشغلها: ",
+                "The uninstaller is outside the app and normal program folders, so it will not be run: ") + fullExe);
         if (args.Any(a => a.Contains('\n') || a.Contains('\r')))
             throw new InvalidOperationException("Uninstall arguments are not allowed.");
         string preview = "\"" + fullExe + "\"" +
@@ -218,10 +260,18 @@ public static class DeepUninstall
         return new string(chars);
     }
 
+    private static readonly HashSet<string> GenericNames = new()
+    {
+        "microsoft", "windows", "google", "apple", "adobe", "common",
+        "commonfiles", "programfiles", "system", "system32", "software",
+        "programs", "documents", "downloads", "desktop", "pictures",
+        "music", "videos", "appdata", "local", "roaming", "temp", "cache"
+    };
+
     private static bool ExactName(string candidate, InstalledApp app)
     {
         string c = Normalize(candidate);
-        if (c.Length < 3) return false;
+        if (c.Length < 3 || GenericNames.Contains(c)) return false;
         return c == Normalize(app.Name)
             || c == Normalize(Path.GetFileName(
                 app.InstallLocation.TrimEnd('\\', '/')));
@@ -264,6 +314,31 @@ public static class DeepUninstall
                     StringComparison.OrdinalIgnoreCase))
                 return true;
         }
+        // Broad shared locations are review-only, never certain.
+        foreach (string broad in new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.ProgramFiles), "Common Files"),
+            Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.ProgramFilesX86), "Common Files"),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyMusic),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyVideos)
+        }.Where(b => b.Length > 0))
+        {
+            string dir = Canonical(broad);
+            if (full.Equals(dir, StringComparison.OrdinalIgnoreCase)
+                || full.StartsWith(dir + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        string downloads = Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.UserProfile), "Downloads");
+        if (full.Equals(Canonical(downloads), StringComparison.OrdinalIgnoreCase))
+            return true;
         // A direct child of a drive root is too broad to call app-owned.
         return root != null && Canonical(Path.GetDirectoryName(full) ?? "")
             .Equals(root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
@@ -321,6 +396,19 @@ public static class DeepUninstall
                 if (IsProtectedRoot(full)) certain = false;
                 if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
                     certain = false;
+                string? parent = Path.GetDirectoryName(full);
+                while (!string.IsNullOrEmpty(parent)
+                       && Path.GetDirectoryName(parent) != parent)
+                {
+                    try
+                    {
+                        if ((File.GetAttributes(parent)
+                             & FileAttributes.ReparsePoint) != 0)
+                        { certain = false; break; }
+                    }
+                    catch { certain = false; break; }
+                    parent = Path.GetDirectoryName(parent);
+                }
                 result.Add(new Leftover(
                     isFolder ? LeftoverKind.Folder : LeftoverKind.File,
                     full, certain, SafeSize(full, isFolder)));
@@ -331,7 +419,8 @@ public static class DeepUninstall
         if (app.InstallLocation.Trim().Length > 0)
         {
             string install = Canonical(app.InstallLocation);
-            AddPath(install, !IsProtectedRoot(install));
+            AddPath(install, !IsProtectedRoot(install)
+                && ExactName(Path.GetFileName(install), app));
         }
 
         foreach (string root in new[]

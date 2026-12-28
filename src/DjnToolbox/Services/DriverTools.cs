@@ -15,8 +15,10 @@ public static class DriverTools
 
     public static BackupPreview PreviewBackup(string folder)
     {
-        string full = Path.GetFullPath(folder)
-            .TrimEnd(Path.DirectorySeparatorChar);
+        string full = Path.GetFullPath(folder);
+        string? root = Path.GetPathRoot(full);
+        if (root == null || !full.Equals(root, StringComparison.OrdinalIgnoreCase))
+            full = full.TrimEnd(Path.DirectorySeparatorChar);
         if (!Directory.Exists(full))
             throw new DirectoryNotFoundException(full);
         if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
@@ -30,7 +32,15 @@ public static class DriverTools
             if (!file.EndsWith(".inf", StringComparison.OrdinalIgnoreCase))
                 continue;
             infs.Add(file);
-            try { bytes += new FileInfo(file).Length; } catch { }
+            // Whole package size, not just the INF text file.
+            try
+            {
+                string dir = Path.GetDirectoryName(file)!;
+                foreach (string sibling in Directory.EnumerateFiles(dir))
+                    if ((File.GetAttributes(sibling) & FileAttributes.ReparsePoint) == 0)
+                        bytes += new FileInfo(sibling).Length;
+            }
+            catch { }
             if (infs.Count > 5000)
                 throw new InvalidOperationException(L.T(
                     "المجلد فيه أكثر من 5000 ملف INF، فمش هنكمل. اختار مجلد نسخة تعريفات واضح.",
@@ -45,11 +55,19 @@ public static class DriverTools
 
     public static async Task<string> RestoreAsync(BackupPreview preview)
     {
-        string pattern = Path.Combine(preview.Folder, "*.inf");
+        // Install exactly the previewed files, never a fresh wildcard
+        // scan of a folder that may have changed after confirmation.
+        var args = new List<string> { "/add-driver" };
+        foreach (string inf in preview.InfFiles)
+        {
+            if ((File.GetAttributes(inf) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException(
+                    "Driver file became a reparse point: " + inf);
+            args.Add(inf);
+        }
+        args.Add("/install");
         var (exitCode, output) = await ProcessRunner.RunCaptureWithExitAsync(
-            "pnputil.exe",
-            new[] { "/add-driver", pattern, "/subdirs", "/install" },
-            timeoutSeconds: 1800);
+            "pnputil.exe", args.ToArray(), timeoutSeconds: 1800);
         string summary = exitCode == 0
             ? L.T($"✅ خلصت استعادة التعريفات من {preview.InfFiles.Count} ملف INF. إعادة تشغيل ممكن تكون مطلوبة.",
                   $"✅ Driver restore finished from {preview.InfFiles.Count} INF file(s). A restart may be required.")
@@ -92,12 +110,13 @@ public static class DriverTools
                 string version = Str(obj, "DriverVersion");
                 string provider = Str(obj, "DriverProviderName");
                 if (provider.Length == 0) provider = Str(obj, "Manufacturer");
-                bool signed = Str(obj, "IsSigned")
-                    .Equals("True", StringComparison.OrdinalIgnoreCase);
+                string signedRaw = Str(obj, "IsSigned");
+                bool signed = signedRaw.Equals("True", StringComparison.OrdinalIgnoreCase);
+                bool signedKnown = signedRaw.Length > 0;
                 DateTime? date = DriverDate(obj);
                 var reasons = new List<string>();
                 int severity = 0;
-                if (!signed)
+                if (signedKnown && !signed)
                 {
                     unsigned++;
                     severity = Math.Max(severity, 3);
@@ -111,7 +130,8 @@ public static class DriverTools
                         $"تاريخه قديم ({date:yyyy-MM-dd}) — للمراجعة، مش دليل وحده إنه محتاج تحديث",
                         $"old date ({date:yyyy-MM-dd}) — review only, not proof an update is needed"));
                 }
-                if (version.Length == 0 || provider.Length == 0 || date == null)
+                if (version.Length == 0 || provider.Length == 0 || date == null
+                    || !signedKnown)
                 {
                     incomplete++;
                     severity = Math.Max(severity, 2);

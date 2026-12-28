@@ -24,6 +24,7 @@ public partial class MainWindow
                 var app = apps[pick];
 
                 string preview;
+                bool officialRan = false;
                 try
                 {
                     preview = DeepUninstall.ParseUninstaller(app).Preview;
@@ -46,11 +47,18 @@ public partial class MainWindow
                     Log(L.T("شغال إلغاء التثبيت الرسمي...",
                             "Running the official uninstaller..."));
                     int exitCode = await DeepUninstall.RunOfficialAsync(app);
+                    if (exitCode is not (0 or 1641 or 3010))
+                        return L.T(
+                            $"⚠️ إلغاء التثبيت الرسمي فشل أو اتلغى (كود {exitCode})، فمش هنحذف أي بقايا يدويًا والبرنامج ممكن يكون لسه مثبت.",
+                            $"⚠️ The official uninstall failed or was cancelled (code {exitCode}), so no leftovers will be deleted manually; the app may still be installed.");
+                    officialRan = true;
                     Log(L.T($"أداة إلغاء التثبيت خلصت بكود {exitCode}. بنفحص البقايا...",
                             $"Uninstaller finished with code {exitCode}. Scanning leftovers..."));
                 }
 
                 var leftovers = await Task.Run(() => DeepUninstall.FindLeftovers(app));
+                if (!officialRan)
+                    leftovers = leftovers.Select(l => l with { Certain = false }).ToList();
                 if (leftovers.Count == 0)
                     return L.T("✅ مفيش بقايا مرتبطة بوضوح أو مشابهة لقيناها.",
                                "✅ No clearly linked or similar leftovers found.");
