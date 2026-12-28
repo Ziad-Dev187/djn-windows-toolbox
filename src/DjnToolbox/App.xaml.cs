@@ -32,6 +32,13 @@ public partial class App : Application
                 Shutdown(0);
                 return true;
             }
+            if (args.Length == 1 && args[0] == "--scheduled-backup")
+            {
+                string result = ScheduledBackup.RunOnce();
+                AutomationProfile.LogSilentResult("scheduled-backup", result);
+                Shutdown(0);
+                return true;
+            }
             if (args.Length == 1 && args[0] == "--silent-maintenance")
             {
                 string result = ScheduledMaintenance.RunOnce();
