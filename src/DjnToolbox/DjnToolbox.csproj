@@ -21,6 +21,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="System.Management" Version="8.0.0" />
     <!-- Bundled into the single-file EXE: PDF merge, QR codes,
          multi-format archives (RAR/7z/TAR) and screen capture. -->

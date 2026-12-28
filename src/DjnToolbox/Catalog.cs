@@ -21,7 +21,7 @@ public partial class MainWindow
         ["security"] = SecurityTools().Concat(MoreSecurityTools()).Concat(SecurityExtraTools()).Concat(BoostSecurityTools()).Concat(DeepSecurityTools()).ToList(),
         ["system"] = SystemTools().Concat(MoreSystemTools()).Concat(SystemExtraTools()).Concat(TweaksTools()).Concat(BoostSystemTools()).Concat(DeepSystemTools()).ToList(),
         ["software"] = SoftwareTools(),
-        ["utilities"] = UtilityTools().Concat(MoreUtilityTools()).Concat(UtilitiesExtraTools()).Concat(UtilitiesFocusTools()).Concat(BoostUtilityTools()).Concat(DeepUtilityTools()).ToList()
+        ["utilities"] = UtilityTools().Concat(TrayTools()).Concat(MoreUtilityTools()).Concat(UtilitiesExtraTools()).Concat(UtilitiesFocusTools()).Concat(BoostUtilityTools()).Concat(DeepUtilityTools()).ToList()
     };
 
     private static ToolItem Tool(string ar, string en, string descAr, string descEn,
