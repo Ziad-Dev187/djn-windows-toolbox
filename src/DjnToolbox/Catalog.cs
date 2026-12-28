@@ -19,7 +19,7 @@ public partial class MainWindow
         ["files"] = FileToolsList().Concat(ScheduledBackupTools()).Concat(FilesExtraTools()).Concat(BoostFileTools()).Concat(DeepFileTools()).ToList(),
         ["network"] = NetworkToolsList().Concat(MoreNetworkTools()).Concat(NetworkExtraTools()).Concat(BoostNetworkTools()).Concat(DeepNetworkTools()).ToList(),
         ["security"] = SecurityTools().Concat(MoreSecurityTools()).Concat(SecurityExtraTools()).Concat(BoostSecurityTools()).Concat(DeepSecurityTools()).ToList(),
-        ["system"] = SystemTools().Concat(MoreSystemTools()).Concat(SystemExtraTools()).Concat(TweaksTools()).Concat(BoostSystemTools()).Concat(DeepSystemTools()).ToList(),
+        ["system"] = SystemTools().Concat(DriverRestoreTools()).Concat(MoreSystemTools()).Concat(SystemExtraTools()).Concat(TweaksTools()).Concat(BoostSystemTools()).Concat(DeepSystemTools()).ToList(),
         ["software"] = SoftwareTools().Concat(SelectiveUpdateTools()).Concat(DeepUninstallTools()).ToList(),
         ["utilities"] = UtilityTools().Concat(TrayTools()).Concat(MoreUtilityTools()).Concat(UtilitiesExtraTools()).Concat(UtilitiesFocusTools()).Concat(BoostUtilityTools()).Concat(DeepUtilityTools()).ToList()
     };
