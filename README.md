@@ -9,7 +9,7 @@ format, that kind of thing. So this is all of it in one place, in
 Arabic and English, because most tools like this forget Arabic
 exists.
 
-Right now it has 226 tools and a library of 1,000 programs and games
+Right now it has 277 tools and a library of 2,000 programs and games
 you can install in one click, sorted into categories so you don't
 have to hunt. No ads, no telemetry, no bundled junk.
 
@@ -33,16 +33,23 @@ code-signed with a paid certificate: More info, then Run anyway.
 - Smart maintenance that does the sensible cleanup in one pass.
 - Cleanup for temp files and caches, with a clear list of what
   will be removed before anything is deleted.
-- Performance and gaming: power plans, Game Mode, HAGS, RAM
-  trimming, visual effects.
+- Performance and gaming: Beast mode, NVIDIA boost locking with a
+  reset, a general limit-breaker, power plans, Game Mode, and HAGS.
 - Files and backup: ZIP tools, hashing, secure delete, organising.
 - Network: DNS flush, traceroute, firewall and proxy checks.
 - Security and privacy: Defender status, startup manager, debloat
   with undo, privacy toggles.
 - System and drivers: device info, driver lists, scheduled tasks,
   pending reboot checks.
-- The 1,000-app library, global search with Ctrl+F, and favorites
+- The 2,000-app library, global search with Ctrl+F, and favorites
   you can star and find again fast.
+- Presets with preview and undo, automation profiles you can apply
+  silently, and a guided wizard for a fresh Windows install.
+- A tray monitor, scheduled silent maintenance, and scheduled
+  folder backups.
+- Deep uninstall with a leftover preview, a visual disk-space map,
+  and updates for only the apps you pick.
+- Driver backup, restore, and an audit for old or problem drivers.
 - Focus mode, a health report with recommendations, quick alarms
   and notes.
 - Reversible Windows tweaks for telemetry, Copilot, widgets, ads,

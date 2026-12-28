@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0 — 2026-12-28
+
+- Tool count reached 277 and the app library expanded to 2,000
+  categorized programs and games.
+- Added Beast gaming mode, NVIDIA boost locking with reset, and a
+  general Windows limit-breaker.
+- Added presets with preview and undo, automation profiles with
+  silent command-line apply, and a guided fresh-PC setup wizard.
+- Added a tray monitor and scheduled silent maintenance.
+- Added deep uninstall with leftover preview, a visual disk-space
+  map, selective app updates, scheduled folder backup, and driver
+  restore with an old/problem driver audit.
+
 ## 1.5.0 — 2026-12-24
 
 - App library expanded to 1,000 categorized programs and games.
