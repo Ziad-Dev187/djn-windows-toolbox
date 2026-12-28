@@ -48,31 +48,31 @@ public partial class MainWindow : Window
         Width = Math.Min(Width, SystemParameters.WorkArea.Width * 0.97);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height * 0.97);
         LoadSettings();
+        CuLoadSavedAccentTheme();
         PreviewKeyDown += (_, e) =>
         {
-            if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
-            if (e.Key == Key.F)
+            if (Keyboard.Modifiers == ModifierKeys.None) return;
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
             {
                 SearchBox.Focus();
                 SearchBox.SelectAll();
                 e.Handled = true;
             }
-            else if ((e.Key >= Key.D1 && e.Key <= Key.D9)
-                     || (e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9)
-                     || e.Key == Key.D0 || e.Key == Key.NumPad0
-                     || e.Key == Key.OemMinus)
+            else
             {
-                int index = e.Key switch
+                foreach (var (section, combo) in CuLoadSectionShortcuts())
                 {
-                    >= Key.D1 and <= Key.D9 => e.Key - Key.D1,
-                    >= Key.NumPad1 and <= Key.NumPad9 => e.Key - Key.NumPad1,
-                    Key.D0 or Key.NumPad0 => 9,
-                    _ => 10
-                };
-                if (index < Sections.Length)
-                {
-                    ShowSection(Sections[index].Key);
-                    e.Handled = true;
+                    if (!CuTryParseShortcut(combo, out var modifiers, out var key))
+                        continue;
+                    bool digitMatch = key is >= Key.D0 and <= Key.D9
+                        && e.Key == Key.NumPad0 + (key - Key.D0);
+                    if (Keyboard.Modifiers == modifiers
+                        && (e.Key == key || digitMatch))
+                    {
+                        ShowSection(section);
+                        e.Handled = true;
+                        break;
+                    }
                 }
             }
         };
