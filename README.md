@@ -9,9 +9,9 @@ format, that kind of thing. So this is all of it in one place, in
 Arabic and English, because most tools like this forget Arabic
 exists.
 
-Right now it has 277 tools and a library of 2,000 programs and games
-you can install in one click, sorted into categories so you don't
-have to hunt. No ads, no telemetry, no bundled junk.
+It has a large set of maintenance tools and a library of 2,000
+programs and games you can search, select, and install. No ads, no
+telemetry, no bundled junk.
 
 ![icon](docs/icon.png)
 
@@ -31,8 +31,8 @@ code-signed with a paid certificate: More info, then Run anyway.
 - A live dashboard: CPU, RAM, disk, network speed, temperature,
   and on laptops your battery level and its real health.
 - Smart maintenance that does the sensible cleanup in one pass.
-- Cleanup for temp files and caches, with a clear list of what
-  will be removed before anything is deleted.
+- Cleanup for temp files and caches, showing the folder and size
+  before anything is deleted.
 - Performance and gaming: Beast mode, NVIDIA boost locking with a
   reset, a general limit-breaker, power plans, Game Mode, and HAGS.
 - Files and backup: ZIP tools, hashing, secure delete, organising.
@@ -58,9 +58,10 @@ code-signed with a paid certificate: More info, then Run anyway.
   scheduled tasks, firewall rules, startup impact, and pending
   restarts, plus password-protected file encryption.
 
-Everything destructive asks first. Cleanup only touches known
-temp/cache locations. System tools run from an internal allowlist,
-never through a shell.
+Destructive cleanup and removal actions ask first. Cleanup only
+touches known temp/cache locations. System tools run from an internal
+allowlist with fixed arguments; a few Windows repair and update steps
+use fixed internal scripts.
 
 One network note, so there are no surprises: when Djn starts it asks
 GitHub whether a newer release exists. That is the only automatic

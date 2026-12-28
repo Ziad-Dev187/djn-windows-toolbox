@@ -15,14 +15,18 @@
 
         <!-- Header -->
         <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
             <StackPanel>
                 <TextBlock x:Name="TitleText" FontSize="30" FontWeight="Bold"
                            Foreground="{StaticResource GoldGradient}"/>
                 <TextBlock x:Name="SubtitleText" FontSize="12.5"
                            Foreground="{StaticResource MutedBrush}"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <TextBox x:Name="SearchBox" Width="240" Height="34" Margin="0,0,12,0"
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBox x:Name="SearchBox" Width="200" Height="34" Margin="0,0,12,0"
                          VerticalContentAlignment="Center" FontSize="13"
                          TextChanged="SearchBox_TextChanged"/>
                 <TextBlock x:Name="AdminBadge" VerticalAlignment="Center" Margin="0,0,12,0"

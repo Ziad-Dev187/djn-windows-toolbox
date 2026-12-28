@@ -91,10 +91,16 @@ pub unsafe extern "C" fn djn_secure_delete(path: *const u16) -> i32 {
         Ok(m) if m.is_file() && !m.file_type().is_symlink() => m,
         _ => return -3,
     };
-    let length = metadata.len();
+    let _ = metadata;
     let mut file = match OpenOptions::new().write(true).open(&path) {
         Ok(f) => f,
         Err(_) => return -4,
+    };
+    // Measure the opened file, not the earlier path lookup, so a file
+    // that grew in between is still fully overwritten.
+    let length = match file.metadata() {
+        Ok(m) if m.is_file() => m.len(),
+        _ => return -4,
     };
     if file.seek(SeekFrom::Start(0)).is_err() {
         return -5;
@@ -111,6 +117,9 @@ pub unsafe extern "C" fn djn_secure_delete(path: *const u16) -> i32 {
         remaining -= chunk as u64;
     }
     if file.sync_all().is_err() {
+        return -7;
+    }
+    if file.set_len(0).is_err() || file.sync_all().is_err() {
         return -7;
     }
     drop(file);
