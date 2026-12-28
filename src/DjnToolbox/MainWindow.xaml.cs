@@ -108,9 +108,14 @@ public partial class MainWindow : Window
         });
     }
 
-    private static string SettingsPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "DjnToolbox", "settings.json");
+    private static string SettingsPath =>
+        CompensationSystem.PortableMarkerExists()
+            ? Path.Combine(CompensationSystem.ExeDirectory,
+                CompensationSystem.PortableSettingsName)
+            : Path.Combine(
+                Environment.GetFolderPath(
+                    Environment.SpecialFolder.ApplicationData),
+                "DjnToolbox", "settings.json");
 
     private void LoadSettings()
     {

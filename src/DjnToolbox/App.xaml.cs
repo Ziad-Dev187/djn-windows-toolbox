@@ -39,6 +39,12 @@ public partial class App : Application
                 Shutdown(0);
                 return true;
             }
+            if (args.Length == 1 && args[0] is "--night-mode-on" or "--night-mode-off")
+            {
+                CompensationSystem.SetDarkMode(args[0] == "--night-mode-on");
+                Shutdown(0);
+                return true;
+            }
             if (args.Length == 1 && args[0] == "--silent-maintenance")
             {
                 string result = ScheduledMaintenance.RunOnce();

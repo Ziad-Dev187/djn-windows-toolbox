@@ -19,9 +19,9 @@ public partial class MainWindow
         ["cleanup"] = CleanupToolsList().Concat(DiskMapTools()).Concat(ScheduledMaintenanceTools()).Concat(CleanupMaintenanceTools()).Concat(BoostCleanupTools()).Concat(DeepCleanupTools()).ToList(),
         ["performance"] = PerformanceTools().Concat(MorePerformanceTools()).Concat(PerformanceMaintenanceTools()).Concat(GamingTools()).Concat(PerformancePlusTools()).ToList(),
         ["files"] = FileToolsList().Concat(ScheduledBackupTools()).Concat(FilesExtraTools()).Concat(BoostFileTools()).Concat(DeepFileTools()).Concat(CompensationFileTools()).ToList(),
-        ["network"] = NetworkToolsList().Concat(MoreNetworkTools()).Concat(NetworkExtraTools()).Concat(BoostNetworkTools()).Concat(DeepNetworkTools()).ToList(),
-        ["security"] = SecurityTools().Concat(MoreSecurityTools()).Concat(SecurityExtraTools()).Concat(BoostSecurityTools()).Concat(DeepSecurityTools()).ToList(),
-        ["system"] = SystemTools().Concat(DriverRestoreTools()).Concat(MoreSystemTools()).Concat(SystemExtraTools()).Concat(TweaksTools()).Concat(BoostSystemTools()).Concat(DeepSystemTools()).ToList(),
+        ["network"] = NetworkToolsList().Concat(MoreNetworkTools()).Concat(NetworkExtraTools()).Concat(BoostNetworkTools()).Concat(DeepNetworkTools()).Concat(CompensationNetworkTools()).ToList(),
+        ["security"] = SecurityTools().Concat(MoreSecurityTools()).Concat(SecurityExtraTools()).Concat(BoostSecurityTools()).Concat(DeepSecurityTools()).Concat(CompensationSecurityTools()).ToList(),
+        ["system"] = SystemTools().Concat(DriverRestoreTools()).Concat(MoreSystemTools()).Concat(SystemExtraTools()).Concat(TweaksTools()).Concat(BoostSystemTools()).Concat(DeepSystemTools()).Concat(CompensationSystemTools()).ToList(),
         ["software"] = SoftwareTools().Concat(SelectiveUpdateTools()).Concat(DeepUninstallTools()).ToList(),
         ["utilities"] = UtilityTools().Concat(TrayTools()).Concat(MoreUtilityTools()).Concat(UtilitiesExtraTools()).Concat(UtilitiesFocusTools()).Concat(BoostUtilityTools()).Concat(DeepUtilityTools()).ToList()
         };
