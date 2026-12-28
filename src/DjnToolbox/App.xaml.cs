@@ -32,6 +32,13 @@ public partial class App : Application
                 Shutdown(0);
                 return true;
             }
+            if (args.Length == 1 && args[0] == "--silent-maintenance")
+            {
+                string result = ScheduledMaintenance.RunOnce();
+                AutomationProfile.LogSilentResult("silent-maintenance", result);
+                Shutdown(0);
+                return true;
+            }
             AutomationProfile.LogSilentResult("unknown-arguments",
                 "Refused unknown command-line arguments.");
             Shutdown(2);
