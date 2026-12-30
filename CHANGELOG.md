@@ -2,7 +2,7 @@
 
 ## 1.6.0 — 2026-12-28
 
-- Tool count reached 277 and the app library expanded to 2,000
+- Tool count reached 226 unique tools and the app library expanded to 2,000
   categorized programs and games.
 - Added Beast gaming mode, NVIDIA boost locking with reset, and a
   general Windows limit-breaker.
