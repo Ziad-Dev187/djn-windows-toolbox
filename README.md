@@ -9,11 +9,15 @@ format, that kind of thing. So this is all of it in one place, in
 Arabic and English, because most tools like this forget Arabic
 exists.
 
-It has a large set of maintenance tools and a library of 2,000
+It has 226 maintenance tools and a library of 2,000
 programs and games you can search, select, and install. No ads, no
 telemetry, no bundled junk.
 
 ![icon](docs/icon.png)
+
+[![Latest release](https://img.shields.io/github/v/release/Ziad-Dev187/djn-windows-toolbox)](https://github.com/Ziad-Dev187/djn-windows-toolbox/releases/latest) [![Downloads](https://img.shields.io/github/downloads/Ziad-Dev187/djn-windows-toolbox/total)](https://github.com/Ziad-Dev187/djn-windows-toolbox/releases) [![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue)](LICENSE)
+
+**[⬇ Download Djn v1.6.0](https://github.com/Ziad-Dev187/djn-windows-toolbox/releases/latest)**
 
 ## Download
 
@@ -74,6 +78,8 @@ Djn is not an antivirus and doesn't replace Defender. It also
 can't make old hardware new. What it does is put the maintenance
 you'd otherwise do with ten tools and a lot of Googling into one
 window, in your language.
+
+If this saved you some hassle, a star helps other people find it. ⭐
 
 ## Licence
 
